@@ -363,14 +363,18 @@
     var ty = v.type === 'open' || v.type === 'scale' ? v.type : 'choice';
     return { q: v.q || '', type: ty, options: (ty === 'choice' && v.options && v.options.length ? v.options.slice() : (v.keepOpts || ['', ''])),
       lo: v.lo !== undefined ? v.lo : '전혀 아니다', hi: v.hi !== undefined ? v.hi : '매우 그렇다',
-      multi: !!v.multi, max: Math.max(0, parseInt(v.max, 10) || 0), etc: !!v.etc, focus: LAB.FOCUS[v.focus] ? v.focus : '' };
+      multi: !v.rank && !!v.multi, rank: !!v.rank, max: Math.max(0, parseInt(v.max, 10) || 0), etc: !v.rank && !!v.etc, focus: LAB.FOCUS[v.focus] ? v.focus : '' };
   }
   LAB.cleanQ = function (v) {
     v = normQ(v);
     var o = { q: v.q.trim(), type: v.type };
     if (v.focus) o.focus = v.focus;
     if (v.type === 'scale') { o.lo = String(v.lo || '').trim(); o.hi = String(v.hi || '').trim(); o.options = LAB.scaleOpts(o); }
-    if (v.type === 'choice') { o.options = v.options.map(function (x) { return String(x || '').trim(); }).filter(Boolean); o.multi = v.multi; if (v.multi && v.max) o.max = v.max; o.etc = v.etc; }
+    if (v.type === 'choice') {
+      o.options = v.options.map(function (x) { return String(x || '').trim(); }).filter(Boolean);
+      if (v.rank) { o.rank = true; o.multi = false; o.etc = false; if (v.max) o.max = v.max; }
+      else { o.multi = v.multi; if (v.multi && v.max) o.max = v.max; o.etc = v.etc; }
+    }
     return o;
   };
   // 1~6점 문항: 보기 6개를 자동으로 만든다 (응답·집계는 객관식과 똑같이 { sel:[번호] })
@@ -381,7 +385,9 @@
     if (needFocus && !v.focus) return '무엇을 알아보는 질문인지(①~④) 먼저 골라 주세요.';
     if (!v.q) return '질문을 써 주세요.';
     if (v.type === 'choice' && v.options.length < 2) return '객관식은 보기가 2개 이상 있어야 해요.';
-    if (v.type === 'choice' && v.max && v.max >= v.options.length + (v.etc ? 1 : 0)) return '고를 수 있는 개수가 보기 수와 같거나 많아요. "해당하는 것 모두 고르기"로 바꾸거나 개수를 줄여 주세요.';
+    if (v.type === 'choice' && v.rank && v.options.length < 3) return '순위 매기기는 보기가 3개 이상 있어야 해요.';
+    if (v.type === 'choice' && v.rank && v.max && v.max >= v.options.length) return '순위를 매길 개수가 보기 수와 같거나 많아요. "모든 보기 순위 매기기"로 바꾸거나 개수를 줄여 주세요.';
+    if (v.type === 'choice' && !v.rank && v.max && v.max >= v.options.length + (v.etc ? 1 : 0)) return '고를 수 있는 개수가 보기 수와 같거나 많아요. "해당하는 것 모두 고르기"로 바꾸거나 개수를 줄여 주세요.';
     return '';
   };
   LAB.qEditor = function (root, val, opts) {
@@ -394,6 +400,7 @@
       var lo = root.querySelector('.qe-lo'), hi = root.querySelector('.qe-hi'); if (lo) st.lo = lo.value; if (hi) st.hi = hi.value;
       var ops = root.querySelectorAll('.qe-opt input');
       if (ops.length) st.options = Array.prototype.map.call(ops, function (e) { return e.value; });
+      var rk = root.querySelector('.qe-rank'); if (rk) st.rank = rk.checked;
       var m = root.querySelector('.qe-multi'); if (m) st.multi = m.checked;
       var mx = root.querySelector('.qe-max'); if (mx) st.max = parseInt(mx.value, 10) || 0;
       var e = root.querySelector('.qe-etc'); if (e) st.etc = e.checked;
@@ -416,14 +423,22 @@
             (st.options.length > 2 ? '<button type="button" data-rm="' + i + '" title="이 보기 지우기">✕</button>' : '') + '</div>';
         }).join('') +
           (st.options.length < 8 ? '<button type="button" class="qe-add" data-add="1">＋ 보기 추가</button>' : '') + '</div>' +
-          '<div class="qe-flags"><label><input type="checkbox" class="qe-multi"' + (st.multi ? ' checked' : '') + '> 여러 개 고를 수 있게</label>' +
+          '<div class="qe-flags">' + (st.rank ? '' : '<label><input type="checkbox" class="qe-multi"' + (st.multi ? ' checked' : '') + '> 여러 개 고를 수 있게</label>' +
           (st.multi ? (function () {
             var tot = st.options.length + (st.etc ? 1 : 0), o = '<option value="0"' + (!st.max ? ' selected' : '') + '>해당하는 것 모두 고르기</option>';
             for (var k = 2; k < Math.max(tot, 3); k++) o += '<option value="' + k + '"' + (st.max === k ? ' selected' : '') + '>가장 가까운 것 최대 ' + k + '개까지</option>';
             if (st.max && st.max >= Math.max(tot, 3)) o += '<option value="' + st.max + '" selected>최대 ' + st.max + '개 (보기 수보다 많아요)</option>';
             return '<label class="qe-maxl">↳ 몇 개까지? <select class="qe-max">' + o + '</select></label>';
           })() : '') +
-          '<label><input type="checkbox" class="qe-etc"' + (st.etc ? ' checked' : '') + '> 맨 끝에 "기타(직접 쓰기)" 넣기</label></div>';
+          '<label><input type="checkbox" class="qe-etc"' + (st.etc ? ' checked' : '') + '> 맨 끝에 "기타(직접 쓰기)" 넣기</label>') +
+          '<label><input type="checkbox" class="qe-rank"' + (st.rank ? ' checked' : '') + '> 🏅 순위 매기기 (보기끼리 1위·2위… 순서 정하기)</label>' +
+          (st.rank ? (function () {
+            var n = st.options.length, o = '<option value="0"' + (!st.max ? ' selected' : '') + '>모든 보기 순위 매기기</option>';
+            for (var k = 2; k < n; k++) o += '<option value="' + k + '"' + (st.max === k ? ' selected' : '') + '>1~' + k + '위까지만</option>';
+            if (st.max && st.max >= n) o += '<option value="' + st.max + '" selected>1~' + st.max + '위 (보기 수보다 많아요)</option>';
+            return '<label class="qe-maxl">↳ 몇 위까지? <select class="qe-max">' + o + '</select></label>';
+          })() : '') + '</div>' +
+          (st.rank ? '<div class="hint" style="margin:6px 0 0">🏅 응답자가 보기를 좋아하는(중요한) 순서대로 눌러 1위·2위…를 매겨요. 결과는 1위 몇 점, 2위 몇 점… 점수를 더한 <b>종합 순위</b>로 보여 줘요. 보기가 많으면 "1~3위까지만"처럼 줄이면 답하기 쉬워요.</div>' : '');
       } else if (st.type === 'scale') {
         h += '<div class="qe-scale"><div class="qe-sc-row">' + [1, 2, 3, 4, 5, 6].map(function (k) { return '<span>' + k + '</span>'; }).join('') + '</div>' +
           '<div class="qe-sc-lab"><label>1점 = <input type="text" class="qe-lo" value="' + LAB.escAttr(st.lo) + '" placeholder="전혀 아니다"></label>' +
@@ -445,7 +460,8 @@
       if (opts.onInput) opts.onInput();
     });
     root.addEventListener('change', function (e) {
-      if (e.target.name === uid || e.target.classList.contains('qe-multi') || e.target.classList.contains('qe-etc')) { readDom(); draw(); }
+      if (e.target.classList.contains('qe-rank')) { readDom(); st.max = 0; if (st.rank) { st.multi = false; st.etc = false; } draw(); }
+      else if (e.target.name === uid || e.target.classList.contains('qe-multi') || e.target.classList.contains('qe-etc')) { readDom(); draw(); }
       if (e.target.name === uid + 'f') { readDom(); var ta = root.querySelector('.qe-q'); if (ta) ta.placeholder = LAB.FOCUS[st.focus].ex; }
       if (opts.onInput) opts.onInput();
     });
@@ -456,13 +472,15 @@
       set: function (v) { st = normQ(v); draw(); },
     };
   };
+  LAB.rankNeed = function (q) { var n = (q.options || []).length; return q.max ? Math.min(q.max, n) : n; };
+  LAB.rankLabel = function (v) { return v.max ? '1~' + v.max + '위까지 순위 매기기' : '모든 보기 순위 매기기'; };
   LAB.multiLabel = function (v) { return v.max ? '가장 가까운 것 최대 ' + v.max + '개' : '해당하는 것 모두 선택'; };
   // 질문 미리보기 (읽기 전용)
   LAB.qViewHtml = function (v, small) {
     if (!v || !v.q) return '<div class="dc-muted">(아직 없음)</div>';
     var h = '<div class="qv' + (small ? ' small' : '') + '">' + (v.focus ? '<span class="qv-focus">' + LAB.focusTag(v.focus) + '</span>' : '') + '<div class="qv-q">' + LAB.nl2br(v.q) + '</div>';
     if (v.type === 'choice') {
-      h += '<div class="qv-meta">☑️ 객관식' + (v.multi ? ' · ' + LAB.multiLabel(v) : '') + '</div><ol class="qv-opts">' +
+      h += '<div class="qv-meta">☑️ 객관식' + (v.rank ? ' · 🏅 ' + LAB.rankLabel(v) : v.multi ? ' · ' + LAB.multiLabel(v) : '') + '</div><ol class="qv-opts">' +
         (v.options || []).map(function (o) { return '<li>' + LAB.esc(o) + '</li>'; }).join('') + (v.etc ? '<li class="etc">기타(직접 쓰기)</li>' : '') + '</ol>';
     } else if (v.type === 'scale') {
       h += '<div class="qv-meta">🔢 1~6점</div><div class="qv-scale"><span>1점 ' + LAB.esc(v.lo || '') + '</span><span class="dots">1 · 2 · 3 · 4 · 5 · 6</span><span>6점 ' + LAB.esc(v.hi || '') + '</span></div>';
@@ -489,10 +507,13 @@
   LAB.isAnswered = function (q, a) {
     if (a === undefined || a === null) return false;
     if (q.type === 'open') return String(a).trim() !== '';
+    if (q.rank) return !!(a.sel && a.sel.length >= LAB.rankNeed(q)); // 순위는 끝까지 매겨야 답한 것
     return !!((a.sel && a.sel.length) || (a.etc && String(a.etc).trim()));
   };
   LAB.tally = function (q, resps, key, grade) {
     var r = { n: 0, byGrade: { 1: 0, 2: 0, 3: 0 }, counts: (q.options || []).map(function () { return 0; }), etcN: 0, texts: [] };
+    var K = q.rank ? LAB.rankNeed(q) : 0;
+    if (q.rank) { r.K = K; r.score = r.counts.map(function () { return 0; }); r.posSum = r.counts.map(function () { return 0; }); r.pos = r.counts.map(function () { var x = []; for (var z = 0; z < K; z++) x.push(0); return x; }); }
     Object.keys(resps || {}).forEach(function (sid) {
       var rp = resps[sid]; if (!rp || !rp.answers) return;
       var a = rp.answers[key];
@@ -500,7 +521,10 @@
       if (grade && String(rp.grade) !== String(grade)) return;
       r.n++; r.byGrade[rp.grade] = (r.byGrade[rp.grade] || 0) + 1;
       if (q.type === 'open') r.texts.push({ grade: rp.grade, text: String(a).trim() });
-      else {
+      else if (q.rank) {
+        // counts = 1위로 꼽은 수, score = 1위 K점·2위 K-1점…, pos[i][k] = (k+1)위로 꼽은 수
+        a.sel.slice(0, K).forEach(function (i, k) { if (r.score[i] === undefined) return; r.score[i] += K - k; r.pos[i][k]++; r.posSum[i] += k + 1; if (k === 0) r.counts[i]++; });
+      } else {
         (a.sel || []).forEach(function (i) { if (r.counts[i] !== undefined) r.counts[i]++; });
         if (a.etc && String(a.etc).trim()) { r.etcN++; r.texts.push({ grade: rp.grade, text: String(a.etc).trim() }); }
       }
@@ -529,6 +553,7 @@
     var all = LAB.tally(q, resps, key), t = opt.grade ? LAB.tally(q, resps, key, opt.grade) : all;
     var h = '<div class="res-n">응답 <b>' + t.n + '명</b>' + (opt.grade ? ' (' + opt.grade + '학년)' : ' · 1학년 ' + all.byGrade[1] + ' · 2학년 ' + all.byGrade[2] + ' · 3학년 ' + all.byGrade[3]) + '</div>';
     if (!t.n) return h + '<div class="empty-state">아직 응답이 없어요.</div>';
+    if (q.rank) return h + LAB.rankResultHtml(q, resps, key, t, opt);
     if (q.type === 'scale') {
       var hiN = t.counts[3] + t.counts[4] + t.counts[5], sum = 0; t.counts.forEach(function (c, i) { sum += c * (i + 1); });
       h += '<div class="sc-sum"><div><b>' + LAB.pct(hiN, t.n) + '%</b><small>4점 이상 (' + hiN + '명)</small></div><div><b>' + LAB.pct(t.n - hiN, t.n) + '%</b><small>3점 이하 (' + (t.n - hiN) + '명)</small></div><div><b>' + (Math.round(sum / t.n * 10) / 10) + '점</b><small>평균</small></div></div>';
@@ -563,11 +588,42 @@
     }
     return h;
   };
+  // 순위 매기기 결과 — 점수(1위 K점…)로 종합 순위 막대 + 순위별 표 + 학년별 종합 순위
+  LAB.rankPlaces = function (t) {
+    var ord = t.score.map(function (s, i) { return i; }).sort(function (a, b) { return (t.score[b] - t.score[a]) || (t.counts[b] - t.counts[a]) || (a - b); });
+    var place = []; ord.forEach(function (i, k) { var p = ord[k - 1]; place[i] = k > 0 && t.score[i] === t.score[p] && t.counts[i] === t.counts[p] ? place[p] : k + 1; });
+    return { ord: ord, place: place };
+  };
+  LAB.rankResultHtml = function (q, resps, key, t, opt) {
+    var K = t.K, full = K === (q.options || []).length, R = LAB.rankPlaces(t), ord = R.ord, place = R.place, maxS = Math.max.apply(null, t.score.concat([1]));
+    var first = t.counts.indexOf(Math.max.apply(null, t.counts));
+    var h = '<div class="sc-sum rk-sum"><div><b>🥇 ' + LAB.esc(q.options[ord[0]]) + '</b><small>종합 1위 (점수 ' + t.score[ord[0]] + '점)</small></div>' +
+      '<div><b>' + LAB.pct(t.counts[first], t.n) + '%</b><small>"' + LAB.esc(q.options[first]) + '"을(를) 1위로 꼽은 사람 (' + t.counts[first] + '명)</small></div></div>' +
+      '<div class="dc-muted" style="margin-bottom:6px">🏅 점수 = 1위 ' + K + '점' + (K > 2 ? ', 2위 ' + (K - 1) + '점 … ' + K + '위 1점' : ', 2위 1점') + (full ? '' : ', 순위 밖 0점') + '을 모두 더한 것</div>';
+    h += '<div class="bars">' + ord.map(function (i) {
+      return '<div class="bar-row' + (place[i] === 1 ? ' top' : '') + '"><div class="bar-lab"><b>' + place[i] + '위</b> ' + LAB.esc(q.options[i]) + '</div>' +
+        '<div class="bar-track"><div class="bar-fill" style="width:' + (t.score[i] / maxS * 100) + '%"></div></div>' +
+        '<div class="bar-val"><b>' + t.score[i] + '점</b> <small>' + (full ? '평균 ' + (Math.round(t.posSum[i] / t.n * 10) / 10) + '위' : '1위 ' + t.counts[i] + '명') + '</small></div></div>';
+    }).join('') + '</div>';
+    var cols = []; for (var k = 0; k < K; k++) cols.push(k);
+    h += '<details class="grade-table"><summary>📋 보기마다 몇 위로 꼽혔는지 보기</summary><table><tr><th>보기</th>' + cols.map(function (k) { return '<th>' + (k + 1) + '위</th>'; }).join('') + '</tr>' +
+      ord.map(function (i) { return '<tr><td>' + LAB.esc(q.options[i]) + '</td>' + cols.map(function (k) { return '<td>' + LAB.pct(t.pos[i][k], t.n) + '%<small> (' + t.pos[i][k] + ')</small></td>'; }).join('') + '</tr>'; }).join('') +
+      '</table></details>';
+    if (!opt.grade && opt.byGrade !== false) {
+      var gt = [1, 2, 3].map(function (g) { return LAB.tally(q, resps, key, g); });
+      var gp = gt.map(function (x) { return LAB.rankPlaces(x).place; });
+      h += '<details class="grade-table"><summary>📋 학년별로 비교해 보기</summary><table><tr><th>보기</th><th>1학년</th><th>2학년</th><th>3학년</th></tr>' +
+        ord.map(function (i) { return '<tr><td>' + LAB.esc(q.options[i]) + '</td>' + gt.map(function (x, g) { return '<td>' + (x.n ? '<b>' + gp[g][i] + '위</b><small> (' + x.score[i] + '점)</small>' : '-') + '</td>'; }).join('') + '</tr>'; }).join('') +
+        '<tr class="sum"><td>응답 수</td>' + gt.map(function (x) { return '<td>' + x.n + '명</td>'; }).join('') + '</tr></table></details>';
+    }
+    return h;
+  };
   // 답을 글로 (CSV·인쇄용)
   LAB.ansText = function (q, a) {
     if (!LAB.isAnswered(q, a)) return '';
     if (q.type === 'open') return String(a);
     if (q.type === 'scale') return String(((a.sel || [])[0] || 0) + 1);
+    if (q.rank) return a.sel.slice(0, LAB.rankNeed(q)).map(function (i, k) { return (k + 1) + '위 ' + q.options[i]; }).join(' > ');
     return (a.sel || []).map(function (i) { return q.options[i]; }).concat(a.etc && String(a.etc).trim() ? ['기타: ' + String(a.etc).trim()] : []).join(' / ');
   };
   LAB.downloadCsv = function (filename, rows) {

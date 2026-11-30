@@ -96,6 +96,8 @@ input:focus, textarea:focus, select:focus { border-color: var(--stage); }
 .sc-sum div { background: #e6fcf5; border-radius: 10px; padding: 8px; text-align: center; }
 .sc-sum b { display: block; font-size: 1.25rem; color: #087f5b; }
 .sc-sum small { font-size: 0.72rem; color: #495057; }
+.rk-sum { grid-template-columns: 1.3fr 1fr; }
+.rk-sum b { font-size: 1.02rem; line-height: 1.35; word-break: keep-all; }
 .qe-maxl select { width: auto; padding: 3px 6px; font-size: 0.8rem; margin-left: 4px; }
 .qe-flags { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.8rem; color: #495057; margin-top: 8px; }
 .qv { background: #fff; border: 1.5px solid #e9ecef; border-radius: 12px; padding: 12px 14px; }

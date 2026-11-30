@@ -6,7 +6,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>광수에게 묻다 — 전교생 설문</title>
-<link rel="stylesheet" href="../common.css?v=8">
+<link rel="stylesheet" href="../common.css?v=9">
 <style>
 .prog { position: sticky; top: 0; background: var(--bg); padding: 8px 0; z-index: 5; }
 .prog-bar { height: 10px; background: #dee2e6; border-radius: 999px; overflow: hidden; }
@@ -33,6 +33,13 @@
 .opt:has(input:checked) { border-color: var(--stage); background: var(--stage-soft); font-weight: 800; }
 .opt input { width: 20px; height: 20px; accent-color: var(--stage); flex: none; }
 .etc-in { margin-top: 6px; }
+button.opt.rk { background: #fff; font-family: inherit; color: inherit; text-align: left; width: 100%; }
+.rk-no { flex: none; min-width: 42px; height: 30px; border: 2px dashed #ced4da; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-weight: 900; font-size: 0.86rem; }
+.opt.rk.on { border-color: var(--stage); background: var(--stage-soft); font-weight: 800; }
+.opt.rk.on .rk-no { background: var(--stage); border: 2px solid var(--stage); color: #fff; }
+.opt.rk.off { opacity: .55; }
+.rk-state { font-size: 0.8rem; color: var(--text-muted); text-align: center; font-weight: 700; }
+.rk-reset { margin-top: 8px; border: none; background: none; color: var(--text-muted); font-family: inherit; font-size: 0.8rem; cursor: pointer; text-decoration: underline; }
 .nav { display: flex; gap: 8px; margin-top: 14px; }
 .nav .btn { margin-top: 0; }
 .nav .prev { flex: 0 0 90px; }
@@ -55,7 +62,7 @@
 </div>
 
 <script src="../session.js?v=1"></script>
-<script src="../lab.js?v=14"></script>
+<script src="../lab.js?v=15"></script>
 <script src="../demo-seed.js?v=3"></script>
 <script>
 let items = [], ans = {}, done = false, cur = -1, imgs = {}, preview = false, me;
@@ -108,6 +115,9 @@ window.go = function (i) {
     const sel = (a && a.sel) || [];
     body = `<div class="scale"><div class="sc-btns">${[0, 1, 2, 3, 4, 5].map(j => `<label class="sc"><input type="radio" name="a" value="${j}" ${sel.includes(j) ? 'checked' : ''}><span>${j + 1}</span></label>`).join('')}</div>
       <div class="sc-ends"><span>1점 · ${LAB.esc(q.lo || '')}</span><span>6점 · ${LAB.esc(q.hi || '')}</span></div></div>`;
+  } else if (q.rank) {
+    body = `<div class="opts" id="rk">${rankOpts(q, (a && a.sel) || [])}</div>
+      <button type="button" class="rk-reset" id="rkReset">↺ 순위 처음부터 다시</button>`;
   } else if (q.type === 'choice') {
     const sel = (a && a.sel) || [];
     body = '<div class="opts">' + q.options.map((op, j) => `<label class="opt"><input type="${q.multi ? 'checkbox' : 'radio'}" name="a" value="${j}" ${sel.includes(j) ? 'checked' : ''}><span>${LAB.esc(op)}</span></label>`).join('') +
@@ -123,7 +133,7 @@ window.go = function (i) {
       <div class="qno">Q${cur + 1} · ${LAB.gradeOf(it.ban)}학년이 묻는 질문${preview ? ` · ${LAB.esc(LAB.banShort(it.ban))} ${o.no}모둠` : ''}</div>
       ${showProb ? `<div class="prob">📌 ${LAB.gradeOf(it.ban)}학년 모둠이 고민하는 문제<b>${LAB.esc(o.title)}</b>${exImg}${exNote}</div>` : (exImg || exNote ? `<div class="prob">📝 알아 두면 좋은 상황${exImg}${exNote}</div>` : '')}
       <div class="qtext">${LAB.nl2br(q.q)}</div>
-      <div class="qmeta">${q.type === 'scale' ? '🔢 1~6점 중 하나를 골라요' : q.type === 'choice' ? (q.multi ? (q.max ? `☑️ 가장 가까운 것을 <b>${q.max}개까지</b> 골라요` : '☑️ 해당하는 것을 <b>모두</b> 골라요') : '🔘 하나만 골라요') : '✍️ 직접 써 주세요'}</div>
+      <div class="qmeta">${q.type === 'scale' ? '🔢 1~6점 중 하나를 골라요' : q.rank ? rankMeta(q) : q.type === 'choice' ? (q.multi ? (q.max ? `☑️ 가장 가까운 것을 <b>${q.max}개까지</b> 골라요` : '☑️ 해당하는 것을 <b>모두</b> 골라요') : '🔘 하나만 골라요') : '✍️ 직접 써 주세요'}</div>
       ${body}
     </div>
     <div class="nav"><button class="btn ghost prev" onclick="go(${cur - 1})" ${cur === 0 ? 'disabled' : ''}>← 이전</button>
@@ -144,11 +154,42 @@ window.go = function (i) {
     if (vals.includes('etc')) { v.etc = etcBox.value.trim() || ' '; if (!etcBox.value.trim()) etcBox.focus(); }
     ans[it.key] = v; queueSave(it.key, v, true); updNext(); paintJump();
   });
+  const rk = document.getElementById('rk');
+  if (rk) {
+    const need = LAB.rankNeed(q), n = q.options.length;
+    const put = sel => {
+      const v = { sel: sel.slice() };
+      ans[it.key] = v; rk.innerHTML = rankOpts(q, sel);
+      queueSave(it.key, v, sel.length >= need); updNext(); paintJump();
+    };
+    rk.onclick = e => {
+      const b = e.target.closest('[data-j]'); if (!b) return;
+      const j = +b.dataset.j, sel = ((ans[it.key] && ans[it.key].sel) || []).slice(0, need), at = sel.indexOf(j);
+      if (at >= 0) sel.splice(at, 1);
+      else if (sel.length < need) {
+        sel.push(j);
+        // 모든 보기 순위일 때 하나만 남으면 마지막 순위는 자동으로 채운다
+        if (need === n && sel.length === n - 1) sel.push(q.options.map((_, k) => k).find(k => !sel.includes(k)));
+      } else { const mt = main.querySelector('.qmeta'); if (mt) { mt.classList.add('over'); setTimeout(() => mt.classList.remove('over'), 1200); } return; }
+      put(sel);
+    };
+    document.getElementById('rkReset').onclick = () => put([]);
+  }
   const etc = document.getElementById('etc');
   if (etc) etc.oninput = () => { const v = Object.assign({}, ans[it.key] || { sel: [] }, { etc: etc.value.trim() || ' ' }); ans[it.key] = v; queueSave(it.key, v); };
   const op = document.getElementById('open');
   if (op) op.oninput = () => { ans[it.key] = op.value.trim(); queueSave(it.key, op.value.trim()); updNext(); paintJump(); };
 };
+function rankMeta(q) {
+  const need = LAB.rankNeed(q), n = q.options.length;
+  return need === n ? '🏅 가장 좋은(중요한) 것부터 <b>차례대로 눌러</b> 1위~' + n + '위를 매겨요' : '🏅 가장 좋은(중요한) 것부터 <b>' + need + '개를 차례대로 눌러</b> 1위~' + need + '위를 매겨요';
+}
+function rankOpts(q, sel) {
+  const need = LAB.rankNeed(q);
+  return q.options.map((op, j) => { const p = sel.indexOf(j);
+    return `<button type="button" class="opt rk${p >= 0 ? ' on' : ''}${p < 0 && sel.length >= need ? ' off' : ''}" data-j="${j}"><span class="rk-no">${p >= 0 ? p + 1 + '위' : ''}</span><span>${LAB.esc(op)}</span></button>`; }).join('') +
+    `<div class="rk-state">${sel.length >= need ? '✅ 순위를 다 매겼어요. 다시 누르면 빠져요.' : sel.length ? `${sel.length + 1}위를 눌러요 (${sel.length}/${need})` : '1위부터 눌러요'}</div>`;
+}
 function updNext() { const b = document.getElementById('next'); if (b && cur < items.length - 1) b.textContent = answered(cur) ? '다음 →' : '건너뛰기 →'; }
 function paintJump() { document.querySelectorAll('.jump button').forEach((b, i) => b.className = i === cur ? 'cur' : answered(i) ? 'done' : ''); }
 
