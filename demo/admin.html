@@ -6,7 +6,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>교사용 관리</title>
-<link rel="stylesheet" href="../common.css?v=10">
+<link rel="stylesheet" href="../common.css?v=11">
 <style>
 .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; position: sticky; top: 0; background: var(--bg); padding: 8px 0; z-index: 5; }
 .tabs button { border: 1.5px solid var(--border); background: #fff; border-radius: 999px; padding: 8px 14px; font-weight: 800; cursor: pointer; font-family: inherit; font-size: 0.84rem; }
@@ -75,7 +75,7 @@ td.no { background: #fff0f0; color: #e03131; font-weight: 800; } td.na { color: 
 </div>
 
 <script src="../session.js?v=1"></script>
-<script src="../lab.js?v=16"></script>
+<script src="../lab.js?v=17"></script>
 <script src="../demo-seed.js?v=3"></script>
 <script>
 const PASSWORDS = ['byung0703!', '7683101!'];
@@ -131,7 +131,7 @@ async function t0() {
   const COLS = [
     ['1️⃣ 문제 올림', s => ({ ok: !!nProb[s.id], txt: nProb[s.id] ? nProb[s.id] + '개' : '✗' })],
     ['공감·댓글', s => { const n = (nLike[s.id] || 0) + (nCmt[s.id] || 0); return { ok: n > 0, txt: n ? `❤️${nLike[s.id] || 0} 💬${nCmt[s.id] || 0}` : '✗' }; }],
-    ['모둠', s => { const g = LAB.groupOf(D, s.id); return D.groups.length ? { ok: !!g, txt: g ? g.no + '모둠' : '✗' } : { ok: null, txt: '–' }; }],
+    ['모둠', s => { const gs = LAB.groupsOf(D, s.id); return D.groups.length ? { ok: !!gs.length, txt: gs.length ? gs.map(g => g.no).join('·') + '모둠' : '✗' } : { ok: null, txt: '–' }; }],
     ['2️⃣ 내 질문', s => { const g = LAB.groupOf(D, s.id); if (!g) return { ok: null, txt: '–' }; const d = (q[g.id] || {})[s.id]; const n = d ? ['survey', 'solution'].filter(k => d[k] && d[k].q).length : 0; return { ok: n === 2 ? true : n ? 'half' : false, txt: n ? n + '/2' : '✗' }; }],
     ['모둠 내보냄', s => { const g = LAB.groupOf(D, s.id); if (!g) return { ok: null, txt: '–' }; const o = (fin[g.id] || {}).out; return { ok: !!(o && o.submitted), txt: o && o.submitted ? '🚀' : '✗' }; }],
     ['3️⃣ 설문', s => { const r = resp[s.id]; if (!anyResp) return { ok: null, txt: '–' }; return { ok: r && r.done ? true : r && r.answers ? 'half' : false, txt: r && r.done ? '제출' : r && r.answers ? '하는 중' : '✗' }; }],
@@ -165,8 +165,10 @@ async function t1() {
   const L = likes || {}, C = comments || {}, P = D.problems;
   const sc = id => Object.keys(L[id] || {}).length * 10000 + Math.min(Object.keys(C[id] || {}).length, 9999);
   const ids = Object.keys(P).sort((a, b) => sc(b) - sc(a) || P[a].updatedAt - P[b].updatedAt);
-  const topics = D.groups.map(g => g.id);
+  // 1인 주제(_config.solo)는 5개 고르기와 따로 — 확정할 때 맨 뒤에 그대로 붙인다
+  const soloT = D.groups.filter(g => g.solo).map(g => g.id), topics = D.groups.filter(g => !g.solo).map(g => g.id);
   if (!sel.length) sel = topics.slice();
+  sel = sel.filter(x => !soloT.includes(x));
   const author = id => (P[id] && P[id].id) || id;
   const nBy = {}; ids.forEach(id => nBy[author(id)] = (nBy[author(id)] || 0) + 1);
   const notPosted = roster.filter(s => !nBy[s.id]);
@@ -174,10 +176,11 @@ async function t1() {
   document.getElementById('view').innerHTML = `
   <div class="card"><h2>1) 공감 많은 문제 5개 고르기 <span class="dc-muted">${LAB.banLabel(ban)} · 문제 ${ids.length}개 · 올린 사람 ${Object.keys(nBy).length}${roster.length ? ' / ' + roster.length : ''}명</span></h2>
     ${notPosted.length ? `<p class="hint">아직 안 올린 학생: ${notPosted.map(s => s.num + ' ' + E(s.name)).join(', ')}</p>` : ''}
+    ${soloT.length ? `<p class="hint">🙋 1인 주제 ${D.groups.filter(g => g.solo).map(g => `<b>${g.no}모둠</b>(${E(g.members[0].name || '')})`).join(', ')}는 여기서 고르지 않고 맨 뒤에 그대로 남아요.</p>` : ''}
     <p class="hint">체크한 순서가 모둠 번호(1~5모둠)가 돼요. 비슷한 문제·부적절한 문제는 빼고 다음 순위를 골라도 돼요. 한 학생이 여러 개 올렸어도 <b>한 사람 문제는 하나만</b> 고를 수 있어요(제안자는 자기 모둠에 고정되니까요).</p>
     <div class="btn-row" style="margin-bottom:8px"><button class="btn small ghost" id="top5">🔥 상위 5개 자동 체크</button><button class="btn small ghost" id="clr">체크 모두 해제</button></div>
     <table class="t"><tr><th></th><th>순위</th><th>문제</th><th>❤️</th><th>💬</th><th>제안</th></tr>
-    ${ids.map((id, i) => { const p = P[id], o = sel.indexOf(id); return `<tr class="${o >= 0 ? 'sel' : ''}"><td><input type="checkbox" data-pick="${id}" ${o >= 0 ? 'checked' : ''}> ${o >= 0 ? `<span class="ord">${o + 1}</span>` : ''}</td><td>${i + 1}</td>
+    ${ids.map((id, i) => { const p = P[id], o = sel.indexOf(id); return `<tr class="${o >= 0 ? 'sel' : ''}"><td>${soloT.includes(id) ? '<span class="pill">🙋 1인</span>' : `<input type="checkbox" data-pick="${id}" ${o >= 0 ? 'checked' : ''}> ${o >= 0 ? `<span class="ord">${o + 1}</span>` : ''}`}</td><td>${i + 1}</td>
       <td>${LAB.cat(p.cat).icon} <b>${E(p.title)}</b><details><summary class="dc-muted">내용</summary>${LAB.nl2br(p.story)}<br><i>${LAB.nl2br(p.who || '')}</i></details></td>
       <td>${Object.keys(L[id] || {}).length}</td><td>${Object.keys(C[id] || {}).length}</td><td>${p.num || ''} ${E(p.name)}${nBy[author(id)] > 1 ? ` <span class="pill no">${nBy[author(id)]}개</span>` : ''} <button class="btn small danger" style="padding:2px 6px" data-delp="${id}" title="부적절한 글 삭제">🗑</button></td></tr>`; }).join('') || '<tr><td colspan="6" class="empty-state">아직 올라온 문제가 없어요.</td></tr>'}
     </table>
@@ -197,9 +200,9 @@ async function t1() {
   document.getElementById('top5').onclick = () => { sel = []; ids.forEach(id => { if (sel.length < 5 && !sel.some(x => author(x) === author(id))) sel.push(id); }); t1(); };
   document.getElementById('clr').onclick = () => { sel = []; t1(); };
   document.getElementById('confirmTopics').onclick = async () => {
-    const lost = Object.keys(D.picks).filter(k => !sel.includes(D.picks[k].topic));
+    const lost = Object.keys(D.picks).filter(k => !sel.includes(D.picks[k].topic) && !soloT.includes(D.picks[k].topic));
     if (!confirm(`${LAB.banLabel(ban)} 모둠 주제를 이 ${sel.length}개로 확정할까요?` + (lost.length ? `\n\n⚠️ 빠지는 주제에 신청한 ${lost.length}명은 신청이 취소돼요.` : ''))) return;
-    await LAB.put(`pick/${ban}/_config/topics`, sel);
+    await LAB.put(`pick/${ban}/_config/topics`, sel.concat(soloT));
     await Promise.all(lost.map(k => LAB.del(`pick/${ban}/${k}`)));
     // 선정된 문제의 제안자가 다른 모둠에 신청해 둔 기록은 지운다(제안자는 자기 문제에 고정)
     await Promise.all(sel.map(author).filter(a => D.picks[a]).map(a => LAB.del(`pick/${ban}/${a}`)));
@@ -210,7 +213,7 @@ async function t1() {
   startPickLive();
   v.querySelectorAll('[data-delp]').forEach(b => b.onclick = async () => {
     const id = b.dataset.delp;
-    if (topics.includes(id)) return alert('모둠 주제로 확정된 문제는 지울 수 없어요. 먼저 주제에서 빼고 확정해 주세요.');
+    if (topics.includes(id) || soloT.includes(id)) return alert('모둠 주제로 확정된 문제는 지울 수 없어요. 먼저 주제에서 빼고 확정해 주세요.');
     if (!confirm(`${P[id].name}의 문제 글을 지울까요? (공감·댓글도 함께 지워져요, 되돌릴 수 없음)`)) return;
     await Promise.all([LAB.del(`problems/${ban}/${id}`), LAB.del(`likes/${ban}/${id}`), LAB.del(`comments/${ban}/${id}`)]); sel = sel.filter(x => x !== id); t1();
   });
@@ -256,6 +259,8 @@ function paintPick() {
     return;
   }
   const { D, roster } = pickState, fresh = pickState.fresh || {}; pickState.fresh = {};
+  const RG = D.groups.filter(g => !g.solo); // 배정·옮기기 대상 (1인 주제 빼고)
+  const capOf = g => g.solo ? 1 : D.cap;
   const assigned = {}; D.groups.forEach(g => g.members.forEach(m => assigned[m.id] = g));
   const unassigned = roster.filter(s => !assigned[s.id]);
   const joined = roster.length ? roster.length - unassigned.length : Object.keys(assigned).length;
@@ -268,10 +273,10 @@ function paintPick() {
       <div class="btn-row" style="margin:6px 0 4px"><button class="btn small ghost" id="autoRest" ${roster.length && unassigned.length ? '' : 'disabled'}>🎲 남은 ${unassigned.length}명 자동 배정</button>
         <button class="btn small ghost" id="shuffleAll" ${roster.length ? '' : 'disabled'}>🔀 처음부터 무작위 편성</button></div>
       <p class="hint" style="margin:0">학생 이름 옆 <b>↔</b>로 다른 모둠에 옮기고, <b>✕</b>로 빼요. 자동 배정은 인원이 적은 모둠부터 고르게 채워요(정원을 넘을 수도 있어요). 📌 문제를 낸 학생은 자기 모둠에 고정이라 옮길 수 없어요.${D.conf.open ? '<br>⚠️ 지금 <b>신청 받는 중</b>이라 학생이 다시 옮길 수 있어요. 편성을 마쳤으면 <b>마감하기</b>를 눌러 주세요.' : ''}${roster.length ? '' : '<br>(교사 테스트 반은 명단이 없어 자동 편성을 쓸 수 없어요)'}</p></div>` : ''}
-    ${D.groups.map(g => `<div class="gcard${g.members.length >= D.cap ? ' full' : ''}"><div class="h">${g.no}모둠 · ${E(g.title)} <span class="pill ${g.members.length >= D.cap ? 'ok' : 'warn'}">${g.members.length}/${D.cap}${g.members.length >= D.cap ? ' 마감' : ''}</span></div>
-      ${g.members.map(m => `<span class="mem${fresh[m.id] ? ' fresh' : ''}">${m.proposer ? '📌' : ''}${m.num || ''} ${E(m.name)}${m.proposer ? '' : `<select class="mv" data-move="${m.id}" data-name="${E(m.name || '')}" data-num="${m.num || 0}" title="다른 모둠으로 옮기기"><option value="">↔</option>${D.groups.filter(x => x.id !== g.id).map(x => `<option value="${x.id}">${x.no}모둠으로</option>`).join('')}</select><button data-unpick="${m.id}" title="빼기">✕</button>`}</span>`).join('')}</div>`).join('')}
+    ${D.groups.map(g => `<div class="gcard${g.members.length >= capOf(g) ? ' full' : ''}"><div class="h">${g.no}모둠${g.solo ? ' 🙋 1인 주제' : ''} · ${E(g.title)} <span class="pill ${g.members.length >= capOf(g) ? 'ok' : 'warn'}">${g.members.length}/${capOf(g)}${g.members.length >= capOf(g) ? ' 마감' : ''}</span></div>
+      ${g.members.map(m => `<span class="mem${fresh[m.id] ? ' fresh' : ''}">${m.proposer ? '📌' : ''}${m.num || ''} ${E(m.name)}${m.proposer ? '' : `<select class="mv" data-move="${m.id}" data-name="${E(m.name || '')}" data-num="${m.num || 0}" title="다른 모둠으로 옮기기"><option value="">↔</option>${RG.filter(x => x.id !== g.id).map(x => `<option value="${x.id}">${x.no}모둠으로</option>`).join('')}</select><button data-unpick="${m.id}" title="빼기">✕</button>`}</span>`).join('')}</div>`).join('')}
     ${D.groups.length ? `<div class="gcard" style="background:#fff9db"><div class="h">🧭 아직 모둠 없는 학생 ${unassigned.length}명</div>
-      ${unassigned.map(s => `<span class="mem">${s.num} ${E(s.name)} <select data-assign="${s.id}" data-name="${E(s.name)}" data-num="${s.num}" style="width:auto;padding:2px 4px;font-size:0.74rem"><option value="">배정…</option>${D.groups.map(g => `<option value="${g.id}">${g.no}모둠</option>`).join('')}</select></span>`).join('') || '<span class="dc-muted">모두 모둠을 정했어요! 🎉</span>'}</div>` : ''}
+      ${unassigned.map(s => `<span class="mem">${s.num} ${E(s.name)} <select data-assign="${s.id}" data-name="${E(s.name)}" data-num="${s.num}" style="width:auto;padding:2px 4px;font-size:0.74rem"><option value="">배정…</option>${RG.map(g => `<option value="${g.id}">${g.no}모둠</option>`).join('')}</select></span>`).join('') || '<span class="dc-muted">모두 모둠을 정했어요! 🎉</span>'}</div>` : ''}
     <div class="pick-log"><div class="h">📜 움직임 기록 <span class="dc-muted">(이 화면을 연 뒤부터)</span></div>${log.length ? log.map(x => `<div><span class="dc-muted">${x.t}</span> ${x.html}</div>`).join('') : '<div class="dc-muted">아직 움직임이 없어요. 학생이 신청하거나 옮기면 여기 바로 떠요.</div>'}</div>
     <p class="hint">선생님 배정·빼기는 정원과 상관없이 바로 적용돼요. 학생 화면: <a href="s1-pick.html?ban=${pickState.ban}" target="_blank">모둠 정하기</a> · <a href="s1-board.html?ban=${pickState.ban}" target="_blank">게시판</a> (교사 계정 3000/김병선으로 로그인 상태일 때)</p>`;
   const b = pickState.ban;
@@ -287,10 +292,10 @@ function paintPick() {
   });
   // 고르게 나누기: 인원이 가장 적은 모둠부터 (같으면 무작위)
   const spread = (students, base) => {
-    const size = {}; D.groups.forEach(g => size[g.id] = base(g));
+    const size = {}; RG.forEach(g => size[g.id] = base(g));
     const list = students.slice().sort(() => Math.random() - 0.5), out = {}, now = Date.now();
     list.forEach((s, i) => {
-      const min = Math.min(...Object.values(size)), cand = D.groups.filter(g => size[g.id] === min);
+      const min = Math.min(...Object.values(size)), cand = RG.filter(g => size[g.id] === min);
       const g = cand[Math.floor(Math.random() * cand.length)]; size[g.id]++;
       out[s.id] = { topic: g.id, name: s.name, num: s.num || 0, ts: now + i, byTeacher: true };
     });
@@ -303,7 +308,8 @@ function paintPick() {
   };
   const sa = document.getElementById('shuffleAll');
   if (sa) sa.onclick = async () => {
-    const fixed = new Set(D.groups.map(g => g.author)), pool = roster.filter(s => !fixed.has(s.id));
+    // 고정: 보통 모둠 제안자 + 1인 주제만 하는 학생(다른 모둠 신청 기록이 없는 1인 주제 제안자)
+    const fixed = new Set(D.groups.filter(g => !g.solo || !D.picks[g.author]).map(g => g.author)), pool = roster.filter(s => !fixed.has(s.id));
     if (!confirm(`${LAB.banLabel(b)} 모둠을 처음부터 무작위로 다시 편성할까요?
 
 📌 문제를 낸 학생 ${fixed.size}명은 자기 모둠에 그대로 두고, 나머지 ${pool.length}명을 다섯 모둠에 고르게 나눠요.

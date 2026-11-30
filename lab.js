@@ -8,6 +8,8 @@
 //   comments/{반}/{문제키}/{pushKey} = { id, name, text, ts }
 //   pick/{반}/_config               = { topics:[문제키 ×5], open, cap(기본 5) }   교사가 선정·선착순 시작
 //   pick/{반}/{학번}                = { topic, name, num, ts }   (제안자는 자기 문제에 자동 고정 — 기록 없음)
+//   pick/{반}/_config/solo/{문제키} = true   1인 주제 — topics 뒤에 붙고, 제안자 혼자 하는 모둠(다른 학생 신청 불가).
+//                                     제안자는 다른 모둠에도 들어 있을 수 있다(두 모둠 중 골라서 화면을 씀 — LAB.switchGroup).
 //   q/{반}/{모둠}/{학번}            = { survey:{질문}, solution:{질문}, updatedAt }   2단계 개인 질문 초안
 //   final/{반}/{모둠}/survey|solution = { ...질문, by, byName, at }   모둠 최종 질문
 //   final/{반}/{모둠}/out           = { which, reason, show, note, hasImg, q, no, title, story, submitted, by, byName, at }
@@ -211,7 +213,7 @@
   LAB.buildGroups = function (pickAll, problems) {
     var picks = Object.assign({}, pickAll || {}); var conf = picks._config || {}; delete picks._config;
     problems = problems || {};
-    var topics = []; var t = conf.topics || [];
+    var topics = []; var t = conf.topics || [], solo = conf.solo || {};
     Object.keys(t).sort(function (a, b) { return a - b; }).forEach(function (k) { if (t[k]) topics.push(t[k]); });
     var groups = topics.map(function (tid, i) {
       var pr = problems[tid] || {};
@@ -219,7 +221,7 @@
       var list = Object.keys(picks).map(function (k) { return Object.assign({ id: k }, picks[k]); })
         .filter(function (p) { return p.topic === tid && p.id !== author; })
         .sort(function (a, b) { return (a.ts - b.ts) || String(a.id).localeCompare(String(b.id)); });
-      return { id: tid, no: i + 1, title: pr.title || '(삭제된 문제)', cat: pr.cat, story: pr.story, who: pr.who,
+      return { id: tid, no: i + 1, solo: !!solo[tid], title: pr.title || '(삭제된 문제)', cat: pr.cat, story: pr.story, who: pr.who,
         author: author, members: [{ id: author, name: pr.name, num: pr.num, proposer: true }].concat(list) };
     });
     return { conf: conf, picks: picks, problems: problems, groups: groups, cap: conf.cap || 5 };
@@ -293,8 +295,24 @@
   LAB.problemsBy = function (problems, sid) {
     return Object.keys(problems || {}).filter(function (k) { return problems[k] && (problems[k].id || k) === sid; });
   };
+  LAB.groupsOf = function (data, sid) {
+    return data.groups.filter(function (g) { return g.members.some(function (m) { return m.id === sid; }); });
+  };
+  // 한 학생의 대표 모둠 — 1인 주제보다 보통 모둠을 먼저
   LAB.groupOf = function (data, sid) {
-    return data.groups.filter(function (g) { return g.members.some(function (m) { return m.id === sid; }); })[0] || null;
+    var l = LAB.groupsOf(data, sid);
+    return l.filter(function (g) { return !g.solo; })[0] || l[0] || null;
+  };
+  // 모둠이 2개인 학생(1인 주제를 따로 하는 학생)이 지금 고른 모둠 — 이 기기에 기억
+  var GKEY = function (sid) { return 'last26G:' + ROOT + ':' + sid; };
+  LAB.chosenGroup = function (data, sid) {
+    var l = LAB.groupsOf(data, sid), pref = null;
+    try { pref = localStorage.getItem(GKEY(sid)); } catch (e) {}
+    return l.filter(function (g) { return g.id === pref; })[0] || LAB.groupOf(data, sid);
+  };
+  LAB.switchGroup = function (gid) {
+    try { localStorage.setItem(GKEY(LAB.student.id), gid); } catch (e) {}
+    location.reload();
   };
   LAB.groupName = function (g) { return g.no + '모둠 · ' + g.title; };
   // 학생 페이지에서 "내 모둠" 찾기. 교사는 ?ban=..&g=학번 으로 아무 모둠이나 볼 수 있다(없으면 첫 모둠).
@@ -305,11 +323,22 @@
       if (LAB.student.isTeacher) {
         var gq = LAB.qs('g');
         g = data.groups.filter(function (x) { return x.id === gq; })[0] || data.groups[0] || null;
-      } else g = LAB.groupOf(data, LAB.student.id);
+      } else g = LAB.chosenGroup(data, LAB.student.id);
+      LAB.myGroups = LAB.student.isTeacher ? [] : LAB.groupsOf(data, LAB.student.id);
       return { ban: ban, data: data, group: g };
     });
   };
-  LAB.groupBannerHtml = function (g, ban) {
+  // 모둠이 2개인 학생에게: 지금 보는 모둠 + 다른 모둠으로 바꾸기 버튼
+  LAB.groupSwitchHtml = function (g) {
+    var l = LAB.myGroups || [];
+    if (l.length < 2 || !g) return '';
+    return '<div class="grp-switch">🔀 모둠이 ' + l.length + '개예요 · 지금 <b>' + g.no + '모둠' + (g.solo ? '(1인 주제)' : '') + '</b> 화면이에요' +
+      l.filter(function (x) { return x.id !== g.id; }).map(function (x) {
+        return ' <button type="button" onclick="LAB.switchGroup(\'' + LAB.escAttr(x.id) + '\')">' + x.no + '모둠' + (x.solo ? '(1인 주제)' : '') + '으로 바꾸기</button>';
+      }).join('') + '</div>';
+  };
+  LAB.groupBannerHtml = function (g, ban) { return bannerHtml(g, ban) + LAB.groupSwitchHtml(g); };
+  function bannerHtml(g, ban) {
     if (LAB.isHero(ban)) {
       var hc = LAB.heroArea(g.cat);
       return '<div class="grp-banner"><div class="grp-no">' + g.no + '모둠</div><div class="grp-txt">' +
@@ -321,12 +350,12 @@
     }
     var c = LAB.cat(g.cat);
     return '<div class="grp-banner"><div class="grp-no">' + g.no + '모둠</div><div class="grp-txt">' +
-      '<div class="grp-cat">' + c.icon + ' ' + LAB.esc(c.name) + (LAB.student.isTeacher ? ' · ' + LAB.esc(LAB.banLabel(ban)) : '') + '</div>' +
+      '<div class="grp-cat">' + c.icon + ' ' + LAB.esc(c.name) + (g.solo ? ' · 🙋 1인 주제' : '') + (LAB.student.isTeacher ? ' · ' + LAB.esc(LAB.banLabel(ban)) : '') + '</div>' +
       '<div class="grp-title">' + LAB.esc(g.title) + '</div>' +
       '<div class="grp-mem">' + g.members.map(function (m) {
         return '<span class="' + (m.id === LAB.student.id ? 'me' : '') + '">' + (m.proposer ? '📌' : '') + LAB.esc(m.name || m.id) + '</span>';
       }).join(' · ') + '</div></div></div>';
-  };
+  }
   LAB.noGroupHtml = function () {
     if (LAB.student && !LAB.student.isTeacher && LAB.isHero(LAB.myBan()))
       return '<div class="card center"><div style="font-size:2rem">🧭</div><b>아직 모둠이 정해지지 않았어요.</b>' +

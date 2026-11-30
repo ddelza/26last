@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>광수 HERO · 광수중 학기말 프로젝트</title>
-<link rel="stylesheet" href="common.css?v=10">
+<link rel="stylesheet" href="common.css?v=11">
 <style>
 .step { display: none; } .step.active { display: block; }
 .hero { text-align: center; padding: 26px 8px 18px; }
@@ -88,7 +88,7 @@
 </div>
 
 <script src="session.js?v=1"></script>
-<script src="lab.js?v=16"></script>
+<script src="lab.js?v=17"></script>
 <script src="help-teachers.js?v=1"></script>
 <script>
 const DB_URL = LAB.DB_URL;
@@ -135,7 +135,7 @@ async function enter(s) {
     const ban = LAB.myBan(), hero = LAB.isHero(ban);
     const [mine, data, sc, resp] = await Promise.all([
       hero ? null : LAB.get(`problems/${ban}`), LAB.loadGroups(ban), LAB.get('survey/_config'), LAB.get(`resp/${s.id}/done`)]);
-    const g = LAB.groupOf(data, s.id);
+    const g = LAB.chosenGroup(data, s.id), gs = LAB.groupsOf(data, s.id);
     const st = {};
     if (hero) {
       const H = g ? g.hero || {} : {};
@@ -148,7 +148,7 @@ async function enter(s) {
     } else {
       const nMine = LAB.problemsBy(mine, s.id).length;
       st['s1-board.html'] = nMine ? [`✓ ${nMine}개 올렸어요`, 1] : ['아직 안 올림', 0];
-      st['s1-pick.html'] = g ? ['✓ ' + g.no + '모둠', 1] : data.conf.open ? ['🟢 신청 중!', 0] : data.groups.length ? ['모둠 없음', 0] : ['준비 중', 0];
+      st['s1-pick.html'] = g ? ['✓ ' + gs.map(x => x.no).join('·') + '모둠', 1] : data.conf.open ? ['🟢 신청 중!', 0] : data.groups.length ? ['모둠 없음', 0] : ['준비 중', 0];
     }
     if (g) {
       const fin = await LAB.get(`final/${ban}/${g.id}/out`);

@@ -6,7 +6,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>모둠 정하기</title>
-<link rel="stylesheet" href="../common.css?v=10">
+<link rel="stylesheet" href="../common.css?v=11">
 <style>
 /* ⚠️ 버튼 위치 고정 — 학생들이 "티켓팅"하듯 손을 올려 두고 누른다(cell-genetics 2026-10-20 피드백).
    상태가 바뀌어도 위쪽 높이가 변하지 않게: 안내 띠는 겹쳐 두고 visibility만, 내 모둠 상자·칸 높이 고정. */
@@ -61,7 +61,7 @@
 </div>
 
 <script src="../session.js?v=1"></script>
-<script src="../lab.js?v=16"></script>
+<script src="../lab.js?v=17"></script>
 <script src="../demo-seed.js?v=3"></script>
 <script>
 let ban, D = null, busy = false;
@@ -69,7 +69,7 @@ const me = () => LAB.student.id;
 
 async function load() { D = await LAB.loadGroups(ban); paint(); }
 function paint() {
-  const conf = D.conf, cap = D.cap, my = LAB.groupOf(D, me()), proposer = D.groups.some(g => g.author === me());
+  const conf = D.conf, cap = D.cap, my = LAB.groupOf(D, me()), proposer = D.groups.some(g => g.author === me() && !g.solo), solo = D.groups.find(g => g.solo && g.author === me() && g !== my);
   const mode = !D.groups.length ? 'wait' : conf.open ? 'open' : 'closed';
   document.getElementById('status').innerHTML = '<div class="status-stack">' +
     `<div class="status open${mode === 'open' ? '' : ' off'}"><div>🟢 <b>지금 신청할 수 있어요!</b> 모둠마다 <b>${cap}명</b> · 선착순</div></div>` +
@@ -77,21 +77,22 @@ function paint() {
     `<div class="status wait${mode === 'wait' ? '' : ' off'}"><div>⏳ <b>아직 모둠 주제가 정해지지 않았어요.</b><br>게시판에서 친구들 문제에 공감을 더 나눠 볼까요? → <a href="s1-board.html">게시판 가기</a></div></div></div>`;
 
   document.getElementById('mine').innerHTML = my
-    ? `<div class="mine-box"><div class="txt"><div>${proposer ? '📌 ' : ''}내 모둠: ${my.no}모둠 · ${LAB.esc(my.title)}</div><small>${my.members.map(m => LAB.esc(m.name)).join(', ')}</small></div>` +
+    ? `<div class="mine-box"><div class="txt"><div>${proposer ? '📌 ' : ''}내 모둠: ${my.no}모둠 · ${LAB.esc(my.title)}</div><small>${my.members.map(m => LAB.esc(m.name)).join(', ')}</small>${solo ? `<div style="margin-top:4px">🙋 1인 주제도 해요: ${solo.no}모둠 · ${LAB.esc(solo.title)}</div>` : ''}</div>` +
       `<button data-cancel="1" class="${conf.open && !proposer ? '' : 'hide'}" ${busy || !conf.open || proposer ? 'disabled' : ''}>신청 취소</button></div>`
     : `<div class="mine-box none"><div class="txt"><div>내 모둠: 아직 없음</div><small>신청하면 여기에 표시돼요</small></div><button class="hide" disabled>신청 취소</button></div>`;
 
   document.getElementById('grid').innerHTML = D.groups.map(g => {
-    const c = LAB.cat(g.cat), mine = my && my.id === g.id, full = g.members.length >= cap;
+    const c = LAB.cat(g.cat), gcap = g.solo ? 1 : cap, mine = (my && my.id === g.id) || (g.solo && g.author === me()), full = g.members.length >= gcap;
     let btn;
-    if (mine) btn = `<button disabled>${proposer ? '📌 고정' : '✓ 내 모둠'}</button>`;
+    if (g.solo) btn = `<button disabled>${g.author === me() ? '📌 내 1인 주제' : '🙋 1인 주제'}</button>`;
+    else if (mine) btn = `<button disabled>${proposer ? '📌 고정' : '✓ 내 모둠'}</button>`;
     else if (proposer) btn = '<button disabled>신청 불가</button>';
     else btn = `<button data-topic="${g.id}" ${!conf.open || full || busy ? 'disabled' : ''}>${full ? '마감' : my ? '옮기기' : '신청하기'}</button>`;
     return `<div class="topic${mine ? ' mine' : ''}${full ? ' full' : ''}">
       <div class="no"><small>${c.icon}</small>${g.no}모둠</div>
       <div class="mid"><div class="t">${LAB.esc(g.title)}</div>
         <div class="mem">${g.members.map(m => `<span class="${m.id === me() ? 'me' : ''}">${m.proposer ? '📌' : ''}${LAB.esc(m.name || '')}</span>`).join(', ')}</div></div>
-      <div class="right"><div class="cnt">${g.members.length} / ${cap}</div>${btn}</div></div>`;
+      <div class="right"><div class="cnt">${g.members.length} / ${gcap}</div>${btn}</div></div>`;
   }).join('');
 
   document.getElementById('more').innerHTML = D.groups.length ? '<b>📖 문제 자세히 보기</b>' + D.groups.map(g =>
@@ -109,7 +110,7 @@ async function choose(tid) {
     await load();
     if (!D.conf.open) return alert('신청이 마감되었어요.');
     const g2 = D.groups.find(x => x.id === tid);
-    if (!g2 || g2.members.length >= D.cap) return alert('아쉽게도 그 모둠은 방금 마감되었어요. 다른 모둠을 골라 주세요.');
+    if (!g2 || g2.solo || g2.members.length >= D.cap) return alert('아쉽게도 그 모둠은 방금 마감되었어요. 다른 모둠을 골라 주세요.');
     const path = `pick/${ban}/${me()}`;
     await LAB.put(path, { topic: tid, name: LAB.student.name, num: LAB.student.num || 0, ts: LAB.TS });
     // 서버 시각 순으로 내 순번 확인 — 정원 밖이면(동시에 누른 친구가 더 빨랐으면) 되돌린다

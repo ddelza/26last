@@ -72,6 +72,8 @@ input:focus, textarea:focus, select:focus { border-color: var(--stage); }
 .grp-title { font-weight: 800; font-size: 1.02rem; line-height: 1.4; }
 .grp-mem { font-size: 0.78rem; opacity: .95; margin-top: 2px; }
 .grp-mem .me { font-weight: 900; text-decoration: underline; }
+.grp-switch { margin: -6px 0 14px; background: #fff3bf; border-radius: 12px; padding: 8px 12px; font-size: 0.84rem; line-height: 1.6; }
+.grp-switch button { border: 1.5px solid #f59f00; background: #fff; color: #e67700; border-radius: 8px; padding: 3px 10px; margin-left: 4px; font-family: inherit; font-weight: 800; cursor: pointer; }
 
 /* 질문 편집기 · 미리보기 */
 .qe-type { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
