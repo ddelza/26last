@@ -101,6 +101,22 @@
   LAB.esc = function (s) { if (s === undefined || s === null) return ''; return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
   LAB.escAttr = function (s) { return LAB.esc(s).replace(/"/g, '&quot;').replace(/'/g, '&#39;'); };
   LAB.nl2br = function (s) { return LAB.esc(s).replace(/\n/g, '<br>'); };
+  // 글 속 주소(https://… , www.…)를 눌러서 새 탭으로 여는 링크로 바꾼다 (보충 설명 등). 나머지는 nl2br과 같다.
+  LAB.linkify = function (s) {
+    s = String(s === undefined || s === null ? '' : s);
+    var re = /(?:https?:\/\/|www\.)[A-Za-z0-9\-._~:\/?#\[\]@!$&'()*+,;=%]+/g, out = '', last = 0, m;
+    while ((m = re.exec(s))) {
+      var url = m[0];
+      // 문장 끝 문장부호·짝 없는 닫는 괄호는 주소에서 뺀다
+      while (/[.,!?;:'\]]$/.test(url) || (/\)$/.test(url) && (url.match(/\(/g) || []).length < (url.match(/\)/g) || []).length)) url = url.slice(0, -1);
+      if (url.replace(/^(https?:\/\/|www\.)/, '').length < 3) continue;
+      out += LAB.nl2br(s.slice(last, m.index));
+      var href = /^www\./.test(url) ? 'https://' + url : url;
+      out += '<a class="autolink" href="' + LAB.escAttr(href) + '" target="_blank" rel="noopener noreferrer">' + LAB.esc(url) + '</a>';
+      last = m.index + url.length; re.lastIndex = last;
+    }
+    return out + LAB.nl2br(s.slice(last));
+  };
   LAB.fmtTime = function (ts) {
     if (!ts) return ''; var d = new Date(ts);
     return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');

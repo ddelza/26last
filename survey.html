@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>광수에게 묻다 — 전교생 설문</title>
-<link rel="stylesheet" href="common.css?v=9">
+<link rel="stylesheet" href="common.css?v=10">
 <style>
 .prog { position: sticky; top: 0; background: var(--bg); padding: 8px 0; z-index: 5; }
 .prog-bar { height: 10px; background: #dee2e6; border-radius: 999px; overflow: hidden; }
@@ -60,7 +60,7 @@ button.opt.rk { background: #fff; font-family: inherit; color: inherit; text-ali
 </div>
 
 <script src="session.js?v=1"></script>
-<script src="lab.js?v=15"></script>
+<script src="lab.js?v=16"></script>
 <script>
 let items = [], ans = {}, done = false, cur = -1, imgs = {}, preview = false, me;
 const S = LAB.STAGES[2];
@@ -106,7 +106,7 @@ window.go = function (i) {
   cur = Math.max(0, i);
   const it = items[cur], q = it.q, o = it.out, a = ans[it.key];
   const showProb = LAB.showProb(o.show), showExtra = LAB.showExtra(o.show);
-  const exImg = showExtra && imgs[it.ban] && imgs[it.ban][it.g] ? `<img src="${imgs[it.ban][it.g]}" alt="">` : '', exNote = showExtra && o.note ? `<div class="note">${LAB.nl2br(o.note)}</div>` : '';
+  const exImg = showExtra && imgs[it.ban] && imgs[it.ban][it.g] ? `<img src="${imgs[it.ban][it.g]}" alt="">` : '', exNote = showExtra && o.note ? `<div class="note">${LAB.linkify(o.note)}</div>` : '';
   let body = '';
   if (q.type === 'scale') {
     const sel = (a && a.sel) || [];

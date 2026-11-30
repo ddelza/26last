@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>질문 다듬기</title>
-<link rel="stylesheet" href="common.css?v=9">
+<link rel="stylesheet" href="common.css?v=10">
 <style>
 .badq { background: #fff5f5; border: 1.5px solid #ffc9c9; border-radius: 12px; padding: 10px 12px; margin-top: 10px; font-size: 0.84rem; }
 .badq b { color: #c92a2a; } .badq ul { margin: 6px 0 0; padding-left: 18px; } .badq li { margin: 2px 0; } .badq li b { color: #212529; }
@@ -56,7 +56,7 @@
 </div>
 
 <script src="session.js?v=1"></script>
-<script src="lab.js?v=15"></script>
+<script src="lab.js?v=16"></script>
 <script>
 let ban, G, me, members = [], drafts = {}, fin = {}, surveyCfg = {}, imgData = null, imgLoaded = false;
 const eds = {}; // 편집기: my_survey, my_solution, fin_survey, fin_solution
@@ -75,7 +75,7 @@ function surveyPreviewHtml(o, img) {
   if (LAB.showProb(o.show)) h += `<div class="sv-prob">📌 ${LAB.esc(LAB.banLabel(ban))} ${G.no}모둠이 고민하는 문제<b>${LAB.esc(G.title)}</b></div>`;
   if (LAB.showExtra(o.show)) {
     if (img) h += `<img class="sv-img" src="${img}" alt="">`;
-    if (o.note) h += `<div class="sv-note">${LAB.nl2br(o.note)}</div>`;
+    if (o.note) h += `<div class="sv-note">${LAB.linkify(o.note)}</div>`;
   }
   return h + LAB.qViewHtml(q) + '</div>';
 }

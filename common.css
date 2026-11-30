@@ -7,6 +7,7 @@
 }
 body { margin: 0; font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
 a { color: var(--stage); }
+a.autolink { word-break: break-all; text-decoration: underline; font-weight: 700; }
 .wrap { max-width: 640px; margin: 0 auto; padding: 16px 16px 70px; }
 .wrap.wide { max-width: 920px; }
 
