@@ -24,11 +24,42 @@
   body * { visibility: hidden; }
   #resCard, #resCard * { visibility: visible; }
   #resCard { position: absolute; left: 0; top: 0; width: 100%; box-shadow: none; }
-  #resCard .gf, #resCard #csv, #resCard #prt, #resCard details:not([open]) summary { display: none !important; }
+  #resCard .ana-ctl, #resCard .ana-dl, #resCard .ana-png, #resCard [data-copy], #resCard #prt, #resCard .findbox { display: none !important; }
   #resCard details { display: block; } #resCard details > * { display: block; }
   .help-fab, .admin-fab, .demo-ribbon { display: none !important; }
 }
 .print-head { display: none; } @media print { .print-head { display: block; font-size: 0.8rem; color: #495057; margin-bottom: 6px; } }
+.part .gsx { display: block; font-size: 0.68rem; color: #868e96; margin-top: 2px; }
+.ana-ctl { background: #f8f9fb; border-radius: 12px; padding: 8px 10px; margin: 8px 0 10px; display: flex; flex-direction: column; gap: 6px; }
+.ana-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.ana-row .gf { margin: 0; gap: 4px; }
+.ana-row .gf button { padding: 4px 10px; font-size: 0.76rem; }
+.ana-k { font-size: 0.78rem; font-weight: 800; color: #495057; min-width: 74px; }
+.ana-sel { width: auto; font-size: 0.8rem; padding: 4px 8px; }
+.ana-sel.wide { flex: 1; min-width: 200px; max-width: 100%; }
+.ana-fig { position: relative; margin: 8px 0; }
+.ana-svg { width: 100%; height: auto; display: block; }
+.ana-png-row { text-align: right; margin-top: 2px; }
+.ana-png { border: 1px solid #dee2e6; background: #fff; border-radius: 8px; font-size: 0.7rem; padding: 2px 8px; cursor: pointer; font-family: inherit; opacity: .75; }
+.ana-png:hover { opacity: 1; }
+.ana-stats { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
+.ana-scroll { overflow-x: auto; margin: 8px 0; }
+.ana-tb { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+.ana-tb th, .ana-tb td { border-bottom: 1px solid #e9ecef; padding: 6px 6px; text-align: right; white-space: nowrap; }
+.ana-tb th:first-child, .ana-tb td:first-child { text-align: left; white-space: normal; min-width: 120px; }
+.ana-tb th { background: #f1f3f5; font-weight: 800; }
+.ana-tb tr.hl td, .ana-tb td.mx { font-weight: 800; color: #1c7ed6; background: #e7f5ff; }
+.ana-tb tr.sum td { font-weight: 700; background: #f8f9fa; }
+.ana-tb small { color: #868e96; font-weight: 400; }
+.ana-ov tr[data-go] { cursor: pointer; }
+.ana-ov tr[data-go]:hover td { background: #fff9db; }
+.ana-ov td { white-space: normal; text-align: left; }
+.ana-sum { background: #fff9db; border-radius: 12px; padding: 10px 12px; margin-top: 12px; font-size: 0.86rem; line-height: 1.7; }
+.ana-sum-h { display: flex; justify-content: space-between; align-items: center; font-weight: 800; margin-bottom: 4px; }
+.ana-wgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin: 8px 0; }
+.ana-wcell { background: #f8f9fb; border-radius: 10px; padding: 8px; }
+.ana-texts mark { background: #ffe066; padding: 0 1px; }
+details.card > summary { cursor: pointer; }
 </style>
 </head>
 <body>
@@ -40,10 +71,11 @@
 </div>
 
 <script src="../session.js?v=1"></script>
-<script src="../lab.js?v=18"></script>
+<script src="../lab.js?v=19"></script>
 <script src="../demo-seed.js?v=3"></script>
+<script src="../analysis.js?v=1"></script>
 <script>
-let items = [], resps = {}, cur = 0, grade = '', myKey = null, roster = {};
+let items = [], resps = {}, cur = 0, myKey = null, roster = {}, ovOpen = false;
 
 let hero = false, findQ = '';
 // 찾기: 반·모둠 번호·문제·질문 글자 (입력칸은 다시 그리지 않고 목록만 바꿈 — 한글 조합 깨짐 방지)
@@ -90,26 +122,31 @@ async function paintMemo(base) {
 }
 function render() {
   const it = items[cur], mine = it.key === myKey;
-  const respondents = Object.values(resps).filter(r => r && r.answers && Object.keys(r.answers).length);
-  const cnt = g => respondents.filter(r => String(r.grade) === String(g)).length;
-  const tot = g => Object.values(roster).filter(s => String(s.grade) === String(g)).length;
+  const P = Object.values(ANA.P), R = Object.values(roster);
+  const cnt = (g, x) => P.filter(p => p.grade === String(g) && (!x || p.gender === x)).length;
+  const tot = (g, x) => R.filter(s => String(s.grade) === String(g) && (!x || s.gender === x)).length;
+  const rate = (a, b) => b ? Math.round(a / b * 100) + '%' : '-';
+  const banT = LAB.student.isTeacher ? `<details class="grade-table"><summary>🏫 반별 참여율 보기 (교사만)</summary><table><tr><th>반</th><th>참여</th><th>전체</th><th>참여율</th><th>남</th><th>여</th></tr>${LAB.BANS.filter(b => b !== 'T').map(b => {
+      const [g, c] = b.split('-'), a = P.filter(p => p.ban === b), t = R.filter(s => String(s.grade) === g && String(s.ban) === c);
+      return `<tr><td>${LAB.banShort(b)}</td><td>${a.length}</td><td>${t.length}</td><td><b>${rate(a.length, t.length)}</b></td><td>${a.filter(p => p.gender === '남').length}</td><td>${a.filter(p => p.gender === '여').length}</td></tr>`; }).join('')}</table></details>` : '';
   document.getElementById('main').innerHTML = `
     <div class="card"><h2>📡 전교생 참여 현황</h2><div class="part">
-      <div><b>${respondents.length}</b>전체</div>${[1, 2, 3].map(g => `<div><b>${cnt(g)}</b>${g}학년 <small>/ ${tot(g)}</small></div>`).join('')}</div></div>
+      <div><b>${P.length}</b>전체 <small>/ ${R.length} · ${rate(P.length, R.length)}</small></div>${[1, 2, 3].map(g => `<div><b>${cnt(g)}</b>${g}학년 <small>/ ${tot(g)} · ${rate(cnt(g), tot(g))}</small><span class="gsx">남 ${cnt(g, '남')} · 여 ${cnt(g, '여')}</span></div>`).join('')}</div>${banT}<div class="dc-muted" id="liveAt" style="margin-top:6px;font-size:0.76rem"></div></div>
 
     <div class="card">
       <label class="field-label">어떤 질문의 결과를 볼까요?</label>
       <select id="sel">${optsHtml()}</select>
+      <div class="btn-row" style="margin-top:8px"><button class="btn ghost small" id="prev">◀ 이전 질문</button><button class="btn ghost small" id="next">다음 질문 ▶</button></div>
     </div>
+    <details class="card" id="ov"><summary><b>📚 모든 질문 결과 한눈에 보기</b> <span class="dc-muted">(${items.length}개)</span></summary><div id="ovBody" style="margin-top:8px"></div></details>
 
     <div class="card" id="resCard">
       <div class="print-head">광수 HERO · 전교생 설문 결과 · ${LAB.esc(LAB.banLabel(it.ban))} ${it.out.no}모둠${it.out.title ? ' · ' + LAB.esc(it.out.title) : ''}</div>
       ${mine ? '<span class="mine-tag">⭐ 우리 모둠 질문</span>' : ''}
       <div class="qhead">${LAB.nl2br(it.q.q)}</div>
       <div class="qsub">${LAB.esc(LAB.banShort(it.ban))} ${it.out.no}모둠 · ${LAB.QTYPES[it.out.which].icon} ${LAB.QTYPES[it.out.which].name}${it.out.q && it.out.q.focus ? ' (' + LAB.focusTag(it.out.q.focus) + ')' : ''} · 문제: ${LAB.esc(it.out.title)}</div>
-      <div class="gf">${['', 1, 2, 3].map(g => `<button data-g="${g}" class="${String(grade) === String(g) ? 'on' : ''}">${g ? g + '학년만' : '전교생 전체'}</button>`).join('')}</div>
-      ${LAB.resultHtml(it.q, resps, it.key, { grade })}
-      <div class="btn-row" style="margin-top:12px"><button class="btn ghost small" id="csv">⬇️ 이 질문 응답 내려받기 (엑셀·CSV)</button><button class="btn ghost small" id="prt">🖨 이 결과 인쇄하기</button></div>
+      <div id="ana"></div>
+      <div class="btn-row" style="margin-top:8px"><button class="btn ghost small" id="prt">🖨 이 결과 인쇄하기</button></div>
     </div>
 
     ${mine ? `<div class="card think"><h2>🔎 결과를 보며 모둠에서 이야기해 봐요</h2><ol>
@@ -120,28 +157,72 @@ function render() {
       <li>결과를 보고 떠오른 <b>해결 방안</b>은? → ${hero ? '아래에 <b>가장 눈에 띈 숫자 1개</b>를 적고 <a href="h5-declare.html">❺ 선언</a>으로 가요.' : '<a href="s4-report.html">4단계 보고서</a>에 바로 적어요.'}</li></ol></div>` : ''}`;
   document.getElementById('prt').onclick = () => { document.querySelectorAll('#resCard details').forEach(d => d.open = true); window.print(); };
   document.getElementById('sel').onchange = e => { cur = +e.target.value; render(); };
-  document.querySelectorAll('.gf button').forEach(b => b.onclick = () => { grade = b.dataset.g; render(); });
-  document.getElementById('csv').onclick = () => {
-    const q = it.q, rows = [['학년', '반', '응답']];
-    Object.values(resps).forEach(r => {
-      const a = r && r.answers && r.answers[it.key];
-      if (!LAB.isAnswered(q, a)) return;
-      const t = LAB.ansText(q, a);
-      rows.push([r.grade, r.ban, t]);
-    });
-    rows.sort((a, b) => (a[0] - b[0]) || (a[1] - b[1]));
-    LAB.downloadCsv(`설문결과_${it.ban}_${it.out.no}모둠.csv`, rows);
+  document.getElementById('prev').onclick = () => { cur = (cur - 1 + items.length) % items.length; render(); };
+  document.getElementById('next').onclick = () => { cur = (cur + 1) % items.length; render(); };
+  const ov = document.getElementById('ov'); ov.open = ovOpen;
+  ov.addEventListener('toggle', () => { ovOpen = ov.open; paintOv(); });
+  ov.addEventListener('click', e => { const tr = e.target.closest('tr[data-go]'); if (tr) { cur = +tr.dataset.go; ovOpen = false; render(); document.getElementById('resCard').scrollIntoView({ behavior: 'smooth' }); } });
+  ANA.render(document.getElementById('ana'), it, items);
+  paintOv(); paintLive();
+}
+// 📚 모든 질문 한눈에 (지금 고른 대상 기준)
+function paintOv() {
+  const d = document.getElementById('ov'); if (!d || !d.open) return;
+  document.getElementById('ovBody').innerHTML = ANA.overviewHtml(items);
+}
+ANA.onFilter = paintOv;
+
+// ---------- 🟢 실시간 반영 — Firebase 변경 스트림(EventSource)으로 새로 들어온 답만 받아서 다시 그림 ----------
+// (전체를 몇 초마다 다시 받지 않아서 전교생이 이 화면을 열어 둬도 가벼움)
+let liveDirty = false, liveT = null, liveAt = '';
+function applyAt(obj, path, data) {
+  const ks = String(path).split('/').filter(Boolean);
+  if (!ks.length) return data || {};
+  let o = obj;
+  for (let i = 0; i < ks.length - 1; i++) { if (!o[ks[i]] || typeof o[ks[i]] !== 'object') o[ks[i]] = {}; o = o[ks[i]]; }
+  if (data === null) delete o[ks[ks.length - 1]]; else o[ks[ks.length - 1]] = data;
+  return obj;
+}
+function liveRender() {
+  clearTimeout(liveT);
+  liveT = setTimeout(() => {
+    if (!liveDirty) return;
+    const ae = document.activeElement;
+    if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && document.getElementById('main').contains(ae)) return liveRender(); // 고르거나 쓰는 중엔 잠깐 미룸
+    liveDirty = false;
+    const det = [...document.querySelectorAll('#main details')].map(d => d.open), y = scrollY;
+    ANA.init(resps, roster); render();
+    const ds = document.querySelectorAll('#main details'); if (ds.length === det.length) ds.forEach((d, i) => { if (d.id !== 'ov') d.open = det[i]; });
+    scrollTo(0, y);
+    liveAt = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    paintLive();
+  }, 1500);
+}
+function paintLive() { const el = document.getElementById('liveAt'); if (el) el.textContent = '🟢 새 답이 들어오면 저절로 반영돼요' + (liveAt ? ' · 마지막 반영 ' + liveAt : ''); }
+function startLive() {
+  if (!window.EventSource) { setInterval(async () => { if (document.hidden) return; resps = (await LAB.get('resp')) || {}; liveDirty = true; liveRender(); }, 30000); return; }
+  let first = true;
+  const on = e => {
+    let d; try { d = JSON.parse(e.data); } catch (x) { return; }
+    if (!d) return;
+    if (first && e.type === 'put' && d.path === '/') { first = false; resps = d.data || {}; }
+    else if (e.type === 'put') resps = applyAt(resps, d.path, d.data);
+    else Object.keys(d.data || {}).forEach(k => { resps = applyAt(resps, d.path.replace(/\/$/, '') + '/' + k, d.data[k]); });
+    liveDirty = true; liveRender();
   };
+  const es = new EventSource(LAB.url('resp'));
+  es.addEventListener('put', on); es.addEventListener('patch', on);
 }
 
 LAB.start({ stage: 3, heroStage: 2, title: '설문 결과 확인하기', subtitle: '우리 질문에 전교생이 어떻게 답했는지 숫자와 말로 확인해요.' }).then(async () => {
   const [sc, fin, rs, ro] = await Promise.all([LAB.get('survey/_config'), LAB.get('final'), LAB.get('resp'), LAB.roster()]);
-  roster = ro;
+  roster = ro || {};
   if (!LAB.student.isTeacher && !(sc && sc.results)) {
-    document.getElementById('main').innerHTML = '<div class="card center"><div style="font-size:2.4rem">🔒</div><b>아직 결과가 공개되지 않았어요.</b><p class="hint">전교생 설문이 끝나면 선생님이 결과를 열어 줄 거예요.</p></div>';
+    document.getElementById('main').innerHTML = '<div class="card center"><div style="font-size:2.4rem">🔒</div><b>아직 결과가 공개되지 않았어요.</b><p class="hint">전교생 설문이 끝나면 선생님이 결과를 열어 줄 거예요. (열리면 이 화면이 저절로 바뀌어요)</p></div>';
+    setInterval(async () => { if (document.hidden) return; const c = await LAB.get('survey/_config').catch(() => null); if (c && c.results) location.reload(); }, 30000);
     return;
   }
-  items = LAB.surveyItems(fin, LAB.student.isTeacher && LAB.qs('test') === '1'); resps = rs || {};
+  items = LAB.surveyItems(fin, LAB.student.isTeacher && LAB.qs('test') === '1'); resps = rs || {}; ANA.init(resps, roster);
   if (!items.length) { document.getElementById('main').innerHTML = '<div class="empty-state">설문에 나간 질문이 없어요.</div>'; return; }
   if (!LAB.student.isTeacher) {
     const r = await LAB.resolveMyGroup();
@@ -149,6 +230,7 @@ LAB.start({ stage: 3, heroStage: 2, title: '설문 결과 확인하기', subtitl
   } else if (LAB.qs('key')) { const i = items.findIndex(x => x.key === LAB.qs('key')); if (i >= 0) cur = i; }
   paintFind();
   render();
+  startLive();
   // 1·2학년: ❹ 숫자 메모 (교사는 ?ban=1-1&g=h1 로 그 모둠 메모를 볼 수 있음)
   const hb = LAB.student.isTeacher ? LAB.qs('ban') : LAB.myBan();
   if (LAB.isHero(hb)) {

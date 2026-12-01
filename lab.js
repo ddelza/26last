@@ -204,7 +204,7 @@
   LAB.fakeRoster = function () {
     if (fakeR) return fakeR; fakeR = {};
     for (var g = 1; g <= 3; g++) for (var b = 1; b <= 5; b++) for (var n = 1; n <= 25; n++) {
-      var id = '' + g + b + (n < 10 ? '0' : '') + n; fakeR[id] = { grade: g, ban: b, num: n, name: LAB.fakeName(id) };
+      var id = '' + g + b + (n < 10 ? '0' : '') + n; fakeR[id] = { grade: g, ban: b, num: n, name: LAB.fakeName(id), gender: (g * 7 + b * 3 + n * 5) % 9 < 4 ? '여' : '남' };
     }
     return fakeR;
   };
