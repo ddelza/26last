@@ -59,14 +59,14 @@
 </div>
 
 <script src="session.js?v=1"></script>
-<script src="lab.js?v=17"></script>
+<script src="lab.js?v=18"></script>
 <script>
 let ban, D = null, busy = false;
 const me = () => LAB.student.id;
 
 async function load() { D = await LAB.loadGroups(ban); paint(); }
 function paint() {
-  const conf = D.conf, cap = D.cap, my = LAB.groupOf(D, me()), proposer = D.groups.some(g => g.author === me() && !g.solo), solo = D.groups.find(g => g.solo && g.author === me() && g !== my);
+  const conf = D.conf, cap = D.cap, my = LAB.groupOf(D, me()), proposer = D.groups.some(g => g.author === me() && (!g.solo || g.soloOnly)), solo = D.groups.find(g => g.solo && g.author === me() && g !== my);
   const mode = !D.groups.length ? 'wait' : conf.open ? 'open' : 'closed';
   document.getElementById('status').innerHTML = '<div class="status-stack">' +
     `<div class="status open${mode === 'open' ? '' : ' off'}"><div>🟢 <b>지금 신청할 수 있어요!</b> 모둠마다 <b>${cap}명</b> · 선착순</div></div>` +
@@ -106,6 +106,7 @@ async function choose(tid) {
   try {
     await load();
     if (!D.conf.open) return alert('신청이 마감되었어요.');
+    if (D.groups.some(x => x.author === me() && (!x.solo || x.soloOnly))) return alert('내 주제 모둠이 정해져 있어서 다른 모둠은 신청할 수 없어요.');
     const g2 = D.groups.find(x => x.id === tid);
     if (!g2 || g2.solo || g2.members.length >= D.cap) return alert('아쉽게도 그 모둠은 방금 마감되었어요. 다른 모둠을 골라 주세요.');
     const path = `pick/${ban}/${me()}`;

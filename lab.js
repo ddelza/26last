@@ -10,6 +10,7 @@
 //   pick/{반}/{학번}                = { topic, name, num, ts }   (제안자는 자기 문제에 자동 고정 — 기록 없음)
 //   pick/{반}/_config/solo/{문제키} = true   1인 주제 — topics 뒤에 붙고, 제안자 혼자 하는 모둠(다른 학생 신청 불가).
 //                                     제안자는 다른 모둠에도 들어 있을 수 있다(두 모둠 중 골라서 화면을 씀 — LAB.switchGroup).
+//   pick/{반}/_config/soloOnly/{문제키} = true   1인 주제만 하는 학생 — 다른 모둠 신청 불가(신청 화면에서 막음).
 //   q/{반}/{모둠}/{학번}            = { survey:{질문}, solution:{질문}, updatedAt }   2단계 개인 질문 초안
 //   final/{반}/{모둠}/survey|solution = { ...질문, by, byName, at }   모둠 최종 질문
 //   final/{반}/{모둠}/out           = { which, reason, show, note, hasImg, q, no, title, story, submitted, by, byName, at }
@@ -213,7 +214,7 @@
   LAB.buildGroups = function (pickAll, problems) {
     var picks = Object.assign({}, pickAll || {}); var conf = picks._config || {}; delete picks._config;
     problems = problems || {};
-    var topics = []; var t = conf.topics || [], solo = conf.solo || {};
+    var topics = []; var t = conf.topics || [], solo = conf.solo || {}, soloOnly = conf.soloOnly || {};
     Object.keys(t).sort(function (a, b) { return a - b; }).forEach(function (k) { if (t[k]) topics.push(t[k]); });
     var groups = topics.map(function (tid, i) {
       var pr = problems[tid] || {};
@@ -221,7 +222,7 @@
       var list = Object.keys(picks).map(function (k) { return Object.assign({ id: k }, picks[k]); })
         .filter(function (p) { return p.topic === tid && p.id !== author; })
         .sort(function (a, b) { return (a.ts - b.ts) || String(a.id).localeCompare(String(b.id)); });
-      return { id: tid, no: i + 1, solo: !!solo[tid], title: pr.title || '(삭제된 문제)', cat: pr.cat, story: pr.story, who: pr.who,
+      return { id: tid, no: i + 1, solo: !!solo[tid], soloOnly: !!(solo[tid] && soloOnly[tid]), title: pr.title || '(삭제된 문제)', cat: pr.cat, story: pr.story, who: pr.who,
         author: author, members: [{ id: author, name: pr.name, num: pr.num, proposer: true }].concat(list) };
     });
     return { conf: conf, picks: picks, problems: problems, groups: groups, cap: conf.cap || 5 };
