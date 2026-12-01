@@ -21,6 +21,7 @@ provider.setCustomParameters({ prompt: "select_account" }); // 크롬북에 계�
 const sha = async s => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(s).trim().toLowerCase()))))
   .map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 20);
 const subs = [];
+let firstRes; const first = new Promise(r => firstRes = r); // 처음 로그인 상태 확인이 끝나면 이메일(없으면 '')
 window.GLOGIN = {
   async login() {
     try { await signInWithPopup(auth, provider); return true; }
@@ -33,6 +34,8 @@ window.GLOGIN = {
     }
   },
   logout() { return signOut(auth); },
+  first() { return first; },
+  email() { return String((auth.currentUser && auth.currentUser.email) || '').toLowerCase(); },
   onUser(cb) { subs.push(cb); if (auth.currentUser) cb(String(auth.currentUser.email || '').toLowerCase()); },
   async teacherOf(email) {
     let h = await sha(email); h = (window.HELP_ALIAS || {})[h] || h;
@@ -41,5 +44,5 @@ window.GLOGIN = {
   },
 };
 getRedirectResult(auth).catch(() => {});
-onAuthStateChanged(auth, user => { if (user) subs.forEach(cb => cb(String(user.email || '').toLowerCase())); });
+onAuthStateChanged(auth, user => { firstRes(user ? String(user.email || '').toLowerCase() : ''); if (user) subs.forEach(cb => cb(String(user.email || '').toLowerCase())); });
 window.dispatchEvent(new Event('glogin-ready'));

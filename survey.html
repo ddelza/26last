@@ -61,6 +61,8 @@ button.opt.rk { background: #fff; font-family: inherit; color: inherit; text-ali
 
 <script src="session.js?v=1"></script>
 <script src="lab.js?v=18"></script>
+<script src="help-teachers.js?v=1"></script>
+<script type="module">if (!/\/demo\//.test(location.pathname)) import('./google-login.js?v=2');</script>
 <script>
 let items = [], ans = {}, done = false, cur = -1, imgs = {}, preview = false, me;
 const S = LAB.STAGES[2];
@@ -97,6 +99,7 @@ function intro() {
     여러분의 대답이 모여 <b>문제를 해결할 데이터</b>가 돼요.</p>
     <div class="tip" style="text-align:left">✔️ <b>이름은 다른 학생들에게 보이지 않아요.</b> 학년만 함께 기록돼요.<br>✔️ 정답은 없어요. <b>솔직하게</b> 답해 주세요.<br>✔️ 질문 순서는 사람마다 달라요.<br>✔️ 잘 모르겠으면 <b>건너뛰어도</b> 괜찮아요.<br>✔️ 답을 고르면 바로 저장돼요. 중간에 나가도 이어서 할 수 있어요.</div>
     ${preview ? '<div class="error-msg show">👩‍🏫 교사 미리보기 — 답이 저장되지 않아요.</div>' : ''}
+    ${!preview && LAB.student.via === 'google' ? `<p class="dc-muted" style="font-size:0.8rem">🔐 ${LAB.esc(LAB.student.grade + '학년 ' + LAB.student.ban + '반 ' + LAB.student.num + '번 ' + LAB.student.name)}(으)로 참여해요 · 내가 아니라면 <a href="javascript:switchAccount()">다른 계정으로 로그인</a></p>` : ''}
     <button class="btn" onclick="go(${n && n < items.length ? Math.max(0, items.findIndex((_, i) => !answered(i))) : 0})">${n ? `이어서 하기 (${n}/${items.length})` : '시작하기 →'}</button>
   </div>`;
 }
@@ -208,7 +211,47 @@ window.submitAll = async function () {
     <button class="btn ghost" onclick="go(0)">내 답 다시 보기</button><a class="btn secondary" href="index.html">처음 화면으로</a></div>`;
 };
 
-LAB.start({ stage: 3, heroStage: 2, title: '광수에게 묻다', subtitle: '1·2·3학년 모둠이 만든 질문에 함께 답하는 전교생 설문이에요.' }).then(async () => {
+// ---------- 학생은 학교 구글 계정으로만 참여 (명단 years/{연도}/students 의 email 과 대조) ----------
+// 교사(교사 계정으로 사이트에 들어와 있음)는 그대로 미리보기. 체험판은 기존처럼.
+function gateMsg(html) { document.getElementById('main').innerHTML = `<div class="qcard big-msg">${html}</div>`; }
+function waitGL() { return window.GLOGIN ? Promise.resolve() : new Promise(r => window.addEventListener('glogin-ready', r, { once: true })); }
+async function studentOf(email) {
+  const cfg = await fetch(LAB.DB_URL + '/config/current.json').then(r => r.json());
+  const all = await fetch(`${LAB.DB_URL}/years/${(cfg && cfg.year) || new Date().getFullYear()}/students.json`).then(r => r.json()) || {};
+  const k = Object.keys(all).find(id => String(all[id].email || '').toLowerCase() === email);
+  return k ? { id: k, name: all[k].name, grade: all[k].grade, ban: all[k].ban, num: all[k].num, email, via: 'google' } : null;
+}
+async function gate() {
+  if (LAB.DEMO) return;
+  const cur = getSrStudent();
+  if (cur && cur.isTeacher) return;
+  await waitGL();
+  const loginBox = (err) => {
+    gateMsg(`<div class="e">📡</div><h2>광수에게 묻다 · 전교생 설문</h2>
+      <p style="line-height:1.8">설문은 <b>학교 구글 계정</b>(@gwangsu.ms.kr)으로 로그인해야 시작할 수 있어요.</p>
+      ${err ? `<div class="error-msg show" style="text-align:left">${err}</div>` : ''}
+      <button class="btn" id="gIn">🔐 학교 구글 계정으로 로그인</button>`);
+    document.getElementById('gIn').onclick = async e => { e.target.disabled = true; e.target.textContent = '로그인 중...'; if (!(await GLOGIN.login())) loginBox(); else check(GLOGIN.email()); };
+  };
+  let done; const p = new Promise(r => done = r);
+  async function check(email) {
+    if (!email) return loginBox();
+    gateMsg('<div class="loading-state">학생 명단에서 찾는 중...</div>');
+    try {
+      const s = await studentOf(email);
+      if (s) { setSrStudent(s); return done(); }
+      const t = await GLOGIN.teacherOf(email);
+      if (t) { setSrStudent({ id: 'T' + t.key.slice(0, 8), name: t.name, isTeacher: true, gkey: t.key, via: 'google' }); return done(); }
+      await GLOGIN.logout();
+      loginBox(`${LAB.esc(email)} 계정은 학생 명단에 없어요. 학교 계정(@gwangsu.ms.kr)으로 다시 로그인해 주세요. 그래도 안 되면 선생님께 말씀드려요.`);
+    } catch (e) { loginBox('잠시 연결이 안 돼요. 다시 눌러 주세요.'); }
+  }
+  check(await GLOGIN.first());
+  return p;
+}
+window.switchAccount = async () => { clearSrStudent(); try { await GLOGIN.logout(); } catch (e) {} location.reload(); };
+
+gate().then(() => LAB.start({ stage: 3, heroStage: 2, title: '광수에게 묻다', subtitle: '1·2·3학년 모둠이 만든 질문에 함께 답하는 전교생 설문이에요.' }).then(async () => {
   me = LAB.student.id; preview = !!LAB.student.isTeacher;
   const [sc, fin] = await Promise.all([LAB.get('survey/_config'), LAB.get('final')]);
   items = LAB.surveyItems(fin, preview && LAB.qs('test') === '1');
@@ -228,7 +271,7 @@ LAB.start({ stage: 3, heroStage: 2, title: '광수에게 묻다', subtitle: '1·
   intro();
   window.addEventListener('beforeunload', flush);
   document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
-});
+}));
 </script>
 </body>
 </html>
