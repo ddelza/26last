@@ -75,7 +75,7 @@ td.no { background: #fff0f0; color: #e03131; font-weight: 800; } td.na { color: 
 </div>
 
 <script src="../session.js?v=1"></script>
-<script src="../lab.js?v=19"></script>
+<script src="../lab.js?v=20"></script>
 <script src="../demo-seed.js?v=3"></script>
 <script>
 const PASSWORDS = ['byung0703!', '7683101!'];
@@ -385,21 +385,32 @@ async function t3() {
 }
 
 // ---------- ④ 보고서·포스터 ----------
+// 3학년 포스터 주문서(s4-poster.html) 칸 이름 — 학생 화면 PAGES와 같은 순서
+const ORDER3 = [['order', '디자인 주문서', [['mood', '분위기'], ['font', '글씨체'], ['color', '색'], ['words', '떠오르는 낱말'], ['bg', '배경'], ['pic', '넣고 싶은 그림'], ['must', '꼭 넣고 싶은 것'], ['avoid', '피하고 싶은 것'], ['links', '참고 링크'], ['img', '꼭 넣고 싶은 이미지']]],
+  ['poster', '포스터에 들어갈 글', [['title', '① 제목'], ['problem', '② 한 줄 문제'], ['data', '③ 데이터 한 방'], ['solution', '④ 해결 방안'], ['action', '⑤ 행동 부탁'], ['maker', '⑥ 만든 사람·조사 정보'], ['where', '⑦ 붙일 곳']]]];
+function orderTxt(g, cv, hn) {
+  const L = [`[광수 HERO 3학년 포스터 주문서] HERO 그룹 명: ${hn}`, `문제: ${g.title}`, ''];
+  ORDER3.forEach(([pid, pn, fs]) => { L.push('■ ' + pn); fs.forEach(([k, lb]) => L.push(`${lb}: ${(cv[pid + '_' + k] || {}).text || ''}`)); L.push(''); });
+  return L.join(String.fromCharCode(10));
+}
 const SEC_NAMES = { problem: '🎯 문제', method: '❓ 질문과 이유', data: '📊 결과(숫자)', insight: '🔎 실태 파악', solution: '💡 해결 방안', spread: '📣 퍼뜨리기' };
 async function t4() {
-  const [D, R, C, P] = await Promise.all([LAB.loadGroups(ban), LAB.get(`report/${ban}`), LAB.get(`contrib/${ban}`), LAB.get(`poster/${ban}`)]);
-  const r = R || {}, c = C || {}, p = P || {};
+  const [D, R, C, P, HB] = await Promise.all([LAB.loadGroups(ban), LAB.get(`report/${ban}`), LAB.get(`contrib/${ban}`), LAB.get(`poster/${ban}`), LAB.get(`hero/${ban}`)]);
+  const r = R || {}, c = C || {}, p = P || {}, hb = HB || {};
   if (!D.groups.length) { document.getElementById('view').innerHTML = '<div class="empty-state">아직 모둠이 없어요.</div>'; return; }
   document.getElementById('view').innerHTML = D.groups.map(g => {
     const rp = r[g.id] || {}, filled = Object.keys(SEC_NAMES).filter(k => rp[k] && rp[k].text).length, cc = c[g.id] || {}, po = p[g.id];
+    const cv = (hb[g.id] || {}).canva || {}, nc = Object.keys(cv).filter(k => cv[k] && cv[k].text).length, hn = ((hb[g.id] || {}).heroName || {}).name || '';
     return `<div class="card"><h2>${g.no}모둠 · ${E(g.title)}</h2>
       <div style="font-size:0.84rem">보고서 <span class="pill ${filled === 6 ? 'ok' : filled ? 'warn' : 'no'}">${filled}/6칸</span>
         개인 기여 <span class="pill ${Object.keys(cc).length === g.members.length ? 'ok' : 'warn'}">${Object.keys(cc).length}/${g.members.length}</span>
+        주문서 <span class="pill ${nc >= 15 ? 'ok' : nc ? 'warn' : 'no'}">${nc}/17칸</span>
         포스터 ${po ? `<a href="${LAB.escAttr(po.link)}" target="_blank" class="pill ok">🎨 ${E(po.title || '보기')} ↗</a>` : '<span class="pill no">아직</span>'}</div>
       <details style="margin-top:8px;font-size:0.84rem"><summary>보고서 펼쳐 보기</summary>
         ${Object.keys(SEC_NAMES).map(k => `<div class="rep-sec"><b>${SEC_NAMES[k]} ${rp[k] ? `<span class="dc-muted">${E(rp[k].byName)} ${LAB.fmtTime(rp[k].at)}</span>` : ''}</b>${rp[k] ? LAB.nl2br(rp[k].text) : '<span class="dc-muted">–</span>'}</div>`).join('')}
         <div class="rep-sec"><b>🙋 개인 기여</b>${g.members.map(m => `<div>${E(m.name)}: ${cc[m.id] ? E(cc[m.id].text) : '<span class="dc-muted">–</span>'}</div>`).join('')}</div></details>
-      <div class="btn-row" style="margin-top:8px"><a class="btn small ghost" target="_blank" href="s4-report.html${sv(ban, g.id)}">학생 화면 보기</a></div></div>`;
+      ${nc ? `<details style="margin-top:6px;font-size:0.84rem"><summary>🎨 포스터 주문서 펼쳐 보기 (캔바 AI에 붙여 넣기)</summary><textarea readonly rows="10" style="width:100%;margin-top:6px;font-size:0.8rem;font-family:inherit">${E(orderTxt(g, cv, hn))}</textarea></details>` : ''}
+      <div class="btn-row" style="margin-top:8px"><a class="btn small ghost" target="_blank" href="s4-report.html${sv(ban, g.id)}">학생 화면 보기</a><a class="btn small ghost" target="_blank" href="s4-poster.html${sv(ban, g.id)}">🎨 주문서 화면</a></div></div>`;
   }).join('');
 }
 
