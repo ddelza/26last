@@ -5,21 +5,13 @@
 <meta name="robots" content="noindex">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>캔바 포스터 주문서</title>
+<title>캔바 포스터</title>
 <link rel="stylesheet" href="../common.css?v=11">
 <style>
-.pg { background: #fff; border-radius: 16px; padding: 14px 16px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
-.pg > h3 { margin: 0 0 2px; font-size: 1rem; display: flex; align-items: center; gap: 8px; }
-.pg > h3 .pn { background: var(--stage); color: #fff; border-radius: 6px; padding: 1px 8px; font-size: 0.72rem; }
-.pg > .d { font-size: 0.78rem; color: var(--text-muted); margin-bottom: 4px; }
-.pg .auto { background: #f3f0ff; border-radius: 10px; padding: 8px 12px; font-size: 0.86rem; margin: 8px 0; }
-.toc { display: flex; flex-wrap: wrap; gap: 6px; }
-.toc a { font-size: 0.78rem; background: var(--stage-soft); color: var(--stage); border-radius: 999px; padding: 4px 10px; text-decoration: none; font-weight: 700; }
-.flow3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
-.flow3 div { background: var(--stage-soft); border-radius: 12px; padding: 10px 12px; font-size: 0.8rem; line-height: 1.5; }
-.flow3 b { display: block; font-size: 0.88rem; color: var(--stage); }
-@media (max-width: 520px) { .flow3 { grid-template-columns: 1fr; } }
-#allTxt { width: 100%; font-size: 0.82rem; font-family: inherit; }
+.steps { display: grid; gap: 8px; margin-top: 10px; }
+.steps div { background: var(--stage-soft); border-radius: 12px; padding: 10px 12px; font-size: 0.84rem; line-height: 1.55; }
+.steps b.n { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--stage); color: #fff; font-size: 0.78rem; margin-right: 6px; }
+.tpl { display: block; text-align: center; font-size: 1.05rem; padding: 14px; margin: 12px 0 4px; }
 .gal { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
 .gitem { background: #fff; border-radius: 14px; padding: 12px 14px; box-shadow: 0 1px 3px rgba(0,0,0,.06); font-size: 0.84rem; }
 .gitem .b { font-size: 0.72rem; color: var(--text-muted); font-weight: 700; }
@@ -35,103 +27,57 @@
 </div>
 
 <script src="../session.js?v=1"></script>
-<script src="../lab.js?v=20"></script>
+<script src="../lab.js?v=21"></script>
 <script src="../demo-seed.js?v=3"></script>
-<script src="../hero.js?v=1"></script>
 <script>
-// 3학년 4단계 ② — 1·2학년 ❼처럼 "주문서" 방식. 학생은 디자인 주문서 + 포스터에 들어갈 글을 채우고,
-// 선생님이 캔바 AI로 포스터를 한 번에 만들어 주면 학생이 확인·수정해서 붙인다.
-// 데이터: hero/{반}/{모둠}/canva/{쪽}_{칸} = {text,by,byName,at}  (1·2학년 ❼과 같은 모양) · poster/{반}/{모둠} = 완성 링크
-let ban, G, me, base, REP = {}, OUT = null, HN = '', F = {};
+// 3학년 4단계 ② — 캔바 포스터 양식 링크(누르면 내 캔바에 복사됨) + 모둠이 복사해 온 캔바 링크 저장.
+// 데이터: poster/{반}/{모둠} = { link, title, by, byName, at }
+const TEMPLATE = 'https://canva.link/zi5md06c9xetw0f';
+let ban, G, me;
 const E = LAB.esc;
-const NOAI = '(인공지능 말투 피하세요.)';
-const R = k => (REP[k] && REP[k].text) || '';
-const PAGES = [
-  { id: 'order', no: '주문 ①', name: '디자인 주문서', d: '포스터가 어떤 모습이면 좋을지 적어요. 학년·반·이름은 쓰지 않아요. 이 주문서로 캔바 디자인이 만들어져요.', fields: [
-    { k: 'mood', label: '포스터 분위기 한 줄', rows: 1, ph: '예) 뉴스 속보처럼 긴급하고 눈에 확 띄게' },
-    { k: 'font', label: '글씨체', rows: 1, ph: '예) 제목은 아주 굵게, 숫자는 크게, 본문은 깔끔하게' },
-    { k: 'color', label: '색', rows: 1, ph: '예) 남색 바탕에 노랑으로 숫자 강조 (2~3가지 색만)' },
-    { k: 'words', label: '떠오르는 낱말 3개', rows: 1, ph: '예) 기다림, 정류장, 시계' },
-    { k: 'bg', label: '배경', rows: 1, ph: '예) 저녁 무렵 텅 빈 버스 정류장' },
-    { k: 'pic', label: '넣고 싶은 그림', rows: 1, ph: '예) 시계, 버스 아이콘, 큰 원그래프' },
-    { k: 'must', label: '꼭 넣고 싶은 것', rows: 1, ph: '예) 설문 숫자를 포스터 한가운데 크게' },
-    { k: 'avoid', label: '피하고 싶은 것', rows: 1, ph: '예) 글자가 빽빽한 포스터, 너무 많은 색' },
-    { k: 'links', label: '참고할 디자인 링크 1~3', rows: 2, ph: '마음에 드는 포스터의 주소(https://...)를 한 줄에 하나씩' },
-    { k: 'img', label: '꼭 넣고 싶은 이미지', rows: 1, ph: '예) 우리 학교 앞 정류장 사진 (직접 찍은 것, 사람 얼굴은 빼고)' }] },
-  { id: 'poster', no: '주문 ②', name: '포스터에 들어갈 글', d: '보고서를 그대로 옮기지 말고 가장 중요한 것만 짧게! ⬇ 버튼을 누르면 보고서에 쓴 내용이 들어와요. 거기서 줄여 써요.', fields: [
-    { k: 'title', label: '① 포스터 제목 — 지나가던 사람이 멈춰 서게', rows: 1, ph: '예) 30분째 기다리는 중… 퇴촌 버스 이야기', hint: '짧고 궁금해지게. ' + NOAI },
-    { k: 'problem', label: '② 한 줄 문제 — 3초 만에 "아, 이게 문제구나"', rows: 2, ph: '예) 퇴촌 버스는 한 번 놓치면 30분 넘게 기다려야 해요.', src: () => R('problem') },
-    { k: 'data', label: '③ 데이터 한 방 — 큰 숫자나 그래프 하나', rows: 2, hint: '"○명 중 ○명(○%)"처럼 써요. 그래프는 설문 결과 화면에서 🖼 그림 저장으로 받아 두세요.', ph: '예) 전교생 286명 중 171명(60%)이 "버스가 30분 넘게 안 온 적 있다"', src: () => R('data') },
-    { k: 'solution', label: '④ 우리가 제안하는 해결 방안', rows: 2, ph: '예) 정류장마다 우리 학교 하교 시간 버스표를 붙여요. 시청에 노선 건의서도 보냈어요.', src: () => R('solution') },
-    { k: 'action', label: '⑤ 행동 부탁 — 보는 사람이 오늘 당장 할 수 있는 일 하나', rows: 1, ph: '예) 집에 가기 전, 정류장 버스표를 한 번 확인해 주세요!' },
-    { k: 'maker', label: '⑥ 만든 사람 · 조사 정보', rows: 1, hint: 'HERO 그룹 명, 설문 참여 인원, 조사 날짜를 써요. 이름은 쓰지 않아요.', src: () => [HN && 'HERO 그룹: ' + HN, '광수중 전교생 설문 (2026년 12월)'].filter(Boolean).join(' · ') },
-    { k: 'where', label: '⑦ 어디에 붙일까요?', rows: 1, ph: '예) 학교 정문, 버스 정류장 쪽 출입구, 3층 복도', src: () => R('spread') }] },
-];
+function isCanva(u) { return /^https:\/\/(www\.)?canva\.(com|link)\//.test(u); }
 
-function render() {
+async function render() {
+  const p = (await LAB.get(`poster/${ban}/${G.id}`)) || {};
   document.getElementById('main').innerHTML = LAB.groupBannerHtml(G, ban) + `
   <div class="card">
-    <h2>🎨 캔바 포스터 주문서</h2>
-    <p class="hint" style="margin:6px 0 0">디자인은 캔바 AI가, 우리는 <b>내용</b>에 집중해요. 1·2학년 발표 자료와 같은 방식이에요.</p>
-    <div class="flow3">
-      <div><b>1. 주문서 쓰기</b>디자인 주문서와 포스터에 들어갈 글을 모둠이 함께 채워요. 칸마다 따로 저장돼요.</div>
-      <div><b>2. 선생님이 만들기</b>주문서로 선생님이 캔바 AI 포스터를 한 번에 만들어 링크를 줘요.</div>
-      <div><b>3. 확인·수정·붙이기</b>글자와 숫자가 맞는지 고치고, 완성 링크를 맨 아래에 저장한 뒤 인쇄해 붙여요.</div>
+    <h2>🎨 캔바 포스터 만들기</h2>
+    <div class="tip" style="margin-top:8px">👤 <b>모둠에서 한 명만</b> 양식을 복사해요. 여러 명이 각자 복사하면 포스터가 여러 개로 흩어져요!</div>
+    <div class="steps">
+      <div><b class="n">1</b><b>한 명만</b> 아래 버튼을 눌러 포스터 양식을 내 캔바로 복사해요. (학교 계정으로 로그인)</div>
+      <div><b class="n">2</b>양식을 복사한 사람이 캔바 오른쪽 위 <b>공유</b> → 모둠원 이메일을 넣고 <b>편집 가능</b>으로 <b>초대</b>해요.</div>
+      <div><b class="n">3</b>같은 화면에서 <b>링크 복사</b>를 눌러 아래 칸에 붙여 넣고 저장해요. 그러면 모둠원 모두 여기서 그 링크로 들어올 수 있어요.</div>
     </div>
-    <div class="tip" style="margin-top:10px">🦸 <b>HERO 그룹 명만 쓰고 학년·반·이름은 쓰지 않아요.</b> 우리 그룹 명: <b>${E(HN || '아직 없음 — 2단계 ②에서 정해요')}</b></div>
-    <div class="toc" style="margin-top:10px">${PAGES.map(p => `<a href="#pg_${p.id}">${p.no} ${p.name}</a>`).join('')}<a href="#done">완성 링크</a></div>
+    <a class="btn tpl" href="${TEMPLATE}" target="_blank" rel="noopener">📄 캔바 포스터 양식 복사하기 ↗</a>
+    <p class="hint" style="margin:0;text-align:center">누르면 캔바가 열리고 양식이 내 디자인으로 복사돼요.</p>
   </div>
-  ${PAGES.map(p => `<div class="pg" id="pg_${p.id}"><h3><span class="pn">${p.no}</span>${p.name}</h3>${p.d ? `<div class="d">${p.d}</div>` : ''}<div id="pf_${p.id}"></div></div>`).join('')}
-  <div class="card"><h2>📋 주문서 한 번에 모으기</h2>
-    <p class="hint">저장한 칸을 순서대로 모아요. 선생님이 이 글로 포스터를 만들어요. (선생님 관리 화면에서도 바로 볼 수 있어요)</p>
-    <button class="btn" id="gather">📋 모아서 복사하기</button>
-    <textarea id="allTxt" rows="12" readonly style="margin-top:10px;display:none"></textarea>
-    <div class="ok-msg" id="cpOk"></div></div>
-  <div class="card" id="done"><h2>🔗 완성된 포스터 링크</h2>
-    <p class="hint" style="margin-top:0">선생님이 만들어 준 캔바 포스터를 확인·수정한 뒤, <b>공유 → "링크가 있는 모든 사용자" · 보기 가능</b> 링크를 붙여 넣어요. 인쇄는 <b>공유 → 다운로드 → PDF 인쇄</b>.</p>
-    <div id="linkBox"></div></div>
+
+  <div class="card"><h2>🔗 우리 모둠 캔바 링크</h2>
+    <p class="hint" style="margin-top:0">양식을 복사한 사람이 붙여 넣어요. 저장되면 모둠원은 아래 링크를 눌러 같은 포스터로 들어가요.</p>
+    <label class="field-label" for="plink">복사해 온 캔바 링크</label>
+    <input type="url" id="plink" placeholder="https://www.canva.com/design/..." value="${LAB.escAttr(p.link || '')}">
+    <label class="field-label" for="ptitle">포스터 제목 (선택)</label>
+    <input type="text" id="ptitle" maxlength="60" placeholder="예) 30분째 기다리는 중… 퇴촌 버스 이야기" value="${LAB.escAttr(p.title || '')}">
+    <div class="error-msg" id="pErr"></div>
+    <button class="btn" id="pSave">💾 링크 저장</button>
+    ${p.link ? `<div class="saved-box"><div class="t">💾 저장된 링크 (${E(p.byName)} · ${LAB.fmtTime(p.at)})</div><a class="btn small secondary" href="${LAB.escAttr(p.link)}" target="_blank" rel="noopener">우리 모둠 포스터 열기 ↗</a>
+      <div class="dc-muted" style="font-size:0.76rem;margin-top:6px">안 열리거나 "권한이 없어요"가 뜨면, ${E(p.byName)}에게 초대해 달라고 말해요.</div></div>` : ''}
+  </div>
+
   <div class="step-h"><div class="n">🖼️</div><h2>광수중 포스터 전시관<span class="sub">다른 모둠은 어떻게 만들었을까?</span></h2></div>
   <div id="gal" class="gal"><div class="loading-state">불러오는 중...</div></div>`;
-  PAGES.forEach(p => {
-    const box = document.getElementById('pf_' + p.id);
-    p.fields.forEach(f => { F[p.id + '_' + f.k] = HERO.field(box, Object.assign({}, f, { path: `${base}/canva/${p.id}_${f.k}` })); });
-  });
-  document.getElementById('gather').onclick = gather;
-  linkBox(); gallery();
-}
-
-function gather() {
-  const lines = [`[광수 HERO 3학년 포스터 주문서] HERO 그룹 명: ${HN}`, `문제: ${G.title}`, ''];
-  PAGES.forEach(p => {
-    lines.push(`■ ${p.name}`);
-    p.fields.forEach(f => lines.push(`${f.label.split(' — ')[0]}: ${HERO.fieldText(F[p.id + '_' + f.k]).trim()}`));
-    lines.push('');
-  });
-  const t = lines.join('\n'), ta = document.getElementById('allTxt'); ta.value = t; ta.style.display = 'block';
-  const ok = document.getElementById('cpOk');
-  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { ok.textContent = '✓ 복사했어요. (저장 안 한 칸은 지금 화면에 쓴 그대로 들어가요)'; ok.classList.add('show'); })
-    .catch(() => { ta.select(); ok.textContent = '아래 글을 길게 눌러 복사해 주세요.'; ok.classList.add('show'); });
-}
-
-function isCanva(u) { return /^https:\/\/(www\.)?canva\.(com|link)\//.test(u); }
-async function linkBox() {
-  const p = (await LAB.get(`poster/${ban}/${G.id}`)) || {};
-  document.getElementById('linkBox').innerHTML = `
-    <label class="field-label" for="ptitle">포스터 제목</label>
-    <input type="text" id="ptitle" maxlength="60" placeholder="예) 30분째 기다리는 중… 퇴촌 버스 이야기" value="${LAB.escAttr(p.title || '')}">
-    <label class="field-label" for="plink">캔바 보기 링크</label>
-    <input type="url" id="plink" placeholder="https://www.canva.com/design/..." value="${LAB.escAttr(p.link || '')}">
-    <div class="error-msg" id="pErr"></div>
-    <button class="btn" id="pSave">💾 포스터 링크 저장</button>
-    ${p.link ? `<div class="saved-box"><div class="t">💾 저장된 포스터 (${E(p.byName)} · ${LAB.fmtTime(p.at)})</div><a href="${LAB.escAttr(p.link)}" target="_blank" rel="noopener">${E(p.title || p.link)} ↗</a></div>` : ''}`;
   document.getElementById('pSave').onclick = async () => {
     const err = document.getElementById('pErr'); err.classList.remove('show');
     const link = document.getElementById('plink').value.trim(), title = document.getElementById('ptitle').value.trim();
     if (!/^https?:\/\//.test(link)) { err.textContent = '링크는 https:// 로 시작해야 해요. 캔바에서 "링크 복사"한 것을 붙여 넣어요.'; err.classList.add('show'); return; }
+    if (link.replace(/\/$/, '') === TEMPLATE) { err.textContent = '이건 양식 링크예요. 양식을 복사한 뒤, 내 캔바에서 공유 → 링크 복사한 주소를 넣어요.'; err.classList.add('show'); return; }
     if (!isCanva(link) && !confirm('캔바 링크가 아닌 것 같아요. 그래도 저장할까요?')) return;
-    try { await LAB.put(`poster/${ban}/${G.id}`, { link, title, by: me, byName: LAB.student.name, at: Date.now() }); linkBox(); gallery(); }
+    const cur = await LAB.get(`poster/${ban}/${G.id}`).catch(() => null);
+    if (cur && cur.link && cur.link !== link && cur.by !== me && !confirm(`${cur.byName}이(가) 이미 링크를 저장했어요. 바꿀까요?\n(양식은 모둠에서 한 명만 복사해요)`)) return;
+    try { await LAB.put(`poster/${ban}/${G.id}`, { link, title, by: me, byName: LAB.student.name, at: Date.now() }); render(); }
     catch (e) { err.textContent = '저장하지 못했어요. 다시 눌러 주세요.'; err.classList.add('show'); }
   };
+  gallery();
 }
 async function gallery() {
   const bans = LAB.BANS.filter(b => !LAB.isHero(b));
@@ -146,22 +92,13 @@ async function gallery() {
   document.getElementById('gal').innerHTML = h || '<div class="empty-state">아직 모둠이 없어요.</div>';
 }
 
-async function loadSrc() {
-  const [rp, hn] = await Promise.all([LAB.get(`report/${ban}/${G.id}`), LAB.get(`hero/${ban}/${G.id}/heroName`)]);
-  REP = rp || {}; HN = (hn && hn.name) || '';
-}
-
-LAB.start({ stage: 4, title: '캔바 포스터 주문서', subtitle: '주문서를 채우면 캔바 AI로 포스터가 만들어져요. 확인·수정해서 학교 곳곳에 붙여요.' }).then(async () => {
+LAB.start({ stage: 4, title: '캔바 포스터 만들고 퍼뜨리기', subtitle: '양식을 복사해 모둠이 함께 포스터를 만들고, 학교 곳곳에 붙여요.' }).then(async () => {
   me = LAB.student.id;
   const r = await LAB.resolveMyGroup(); ban = r.ban; G = r.group;
   if (LAB.student.isTeacher) document.getElementById('lab-head').insertAdjacentHTML('beforeend', LAB.teacherPickerHtml(ban, r.data, G));
   if (LAB.isHero(ban)) { document.getElementById('main').innerHTML = '<div class="card center">이 화면은 3학년용이에요. 1·2학년은 <a href="h7-canva.html">❼ 캔바 틀 채우기</a>를 써요.</div>'; return; }
   if (!G) { document.getElementById('main').innerHTML = LAB.noGroupHtml(); return; }
-  base = `hero/${ban}/${G.id}`;
-  await loadSrc();
   render();
-  await HERO.refreshFields();
-  HERO.poll(() => { HERO.refreshFields(); loadSrc(); }, 20000);
 });
 </script>
 </body>

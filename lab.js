@@ -20,7 +20,6 @@
 //   report/{반}/{모둠}/{칸}         = { text, by, byName, at }
 //   contrib/{반}/{모둠}/{학번}      = { text, name, at }
 //   poster/{반}/{모둠}              = { link, title, by, byName, at }
-//   hero/{반}/{모둠}/canva/{order|poster}_{칸} = { text, by, byName, at }  ← 3학년 포스터 주문서 (1·2학년 ❼과 같은 모양)
 //   ({모둠} = 뽑힌 문제의 문제키 — cg/sr-exhibition의 topicId와 같은 발상. 제안자 = problems[문제키].id)
 //
 // 질문 형태 q = { q:'질문', type:'choice'|'open', options:['보기',...], multi:bool, max:N(여러 개일 때 최대 개수, 없으면 모두), etc:bool }
@@ -49,8 +48,8 @@
       goal: '모든 학년이 만든 질문에 전교생이 함께 답해요. 그다음 우리 모둠 질문에 어떤 답이 모였는지 확인해요.',
       pages: [{ href: 'survey.html', label: '① 전교생 설문 참여하기' }, { href: 's3-result.html', label: '② 설문 결과 확인하기' }] },
     { no: 4, icon: '❗', name: '해결하고 퍼뜨리기', color: '#d6336c', soft: '#fff0f6',
-      goal: '데이터로 실태를 밝히고 실현 가능한 해결 방안을 보고서로 써요. 캔바 포스터 주문서를 쓰면 포스터가 만들어지고, 확인해서 학교에 퍼뜨려요.',
-      pages: [{ href: 's4-report.html', label: '① 보고서 쓰기 (실태 파악 · 해결 방안)' }, { href: 's4-poster.html', label: '② 캔바 포스터 주문서 쓰기 → 확인하고 붙이기' }] },
+      goal: '데이터로 실태를 밝히고 실현 가능한 해결 방안을 보고서로 써요. 캔바 포스터로 학교에 퍼뜨려요.',
+      pages: [{ href: 's4-report.html', label: '① 보고서 쓰기 (실태 파악 · 해결 방안)' }, { href: 's4-poster.html', label: '② 캔바 포스터 만들고 퍼뜨리기' }] },
   ];
 
   LAB.CATS = [
