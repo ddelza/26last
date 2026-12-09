@@ -36,6 +36,13 @@
 .foot { text-align: center; margin-top: 26px; font-size: 0.76rem; }
 .foot a { color: var(--text-muted); }
 .stg-h { font-size: 1rem; margin: 6px 0 10px; } .stg-h .dc-muted { font-size: 0.75rem; font-weight: 500; }
+/* 1·2학년 / 3학년 모드 탭 */
+.mode-tabs { position: sticky; top: 0; z-index: 20; display: flex; gap: 4px; background: #e9ecef; border-radius: 14px; padding: 4px; margin: 0 0 14px; box-shadow: 0 2px 6px rgba(0,0,0,.06); }
+.mode-tabs button { flex: 1; border: none; background: none; border-radius: 10px; padding: 11px 6px; font-family: inherit; font-size: 0.95rem; font-weight: 800; color: #868e96; cursor: pointer; transition: background .15s, color .15s; }
+.mode-tabs button.on { background: #fff; color: var(--accent); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.mode-tabs button small { display: block; font-size: 0.68rem; font-weight: 600; margin-top: 1px; opacity: .8; }
+.other-note { background: #fff9db; border-radius: 12px; padding: 10px 14px; font-size: 0.84rem; margin-bottom: 12px; }
+.stages-off .stage-links a { pointer-events: none; opacity: .55; }
 </style>
 </head>
 <body>
@@ -47,18 +54,18 @@
     <div class="kana">가칭이에요 · 이름은 언제든 바뀔 수 있어요</div>
   </div>
 
+  <div class="mode-tabs" id="modeTabs" role="tablist">
+    <button type="button" role="tab" data-m="3">🎓 3학년<small>물음표에서 느낌표로</small></button>
+    <button type="button" role="tab" data-m="12">🦸 1·2학년<small>HERO 퀘스트</small></button>
+  </div>
+
   <!-- 로그인 -->
   <div class="step active" id="step-login">
     <div class="card story">
       배움이 즐거운 마을 공동체 평화학교, 질문하는 학교, 혁신학교, 디지털 시민성 선도학교…<br>
       3년 동안 광수중에서 배운 우리, <b>진짜 삶의 문제를 풀 수 있는 사람</b>이 되었을까요?<br>
       이번엔 <b>수단과 방법을 가리지 않고</b> 한번 제대로 달려 봐요. 🏃
-      <div class="flow">
-        <div style="background:#fff4e6;color:#d9480f"><span>🔍</span>문제 찾기</div>
-        <div style="background:#e7f5ff;color:#1864ab"><span>🎯</span>질문 다듬기</div>
-        <div style="background:#e6fcf5;color:#087f5b"><span>📡</span>광수에게 묻다</div>
-        <div style="background:#fff0f6;color:#a61e4d"><span>❗</span>해결·퍼뜨리기</div>
-      </div>
+      <div class="flow" id="flow"></div>
     </div>
     <div class="card" id="demoCard" style="display:none"></div>
     <div class="card" id="loginCard">
@@ -126,6 +133,7 @@ window.onLogout = function () { if (window.GLOGIN) GLOGIN.logout().catch(() => {
 
 async function enter(s) {
   LAB.student = s;
+  const mm = myMode(); if (mm) setMode(mm);
   document.getElementById('welcome').textContent = '✓ ' + srWhoLabel(s) + (s.isTeacher ? '' : '님');
   renderStages({});
   showStep('step-main');
@@ -171,14 +179,31 @@ function stagesHtml(list, st, q) {
       }).join('')}</div>
     </div>`).join('');
 }
+// ---------- 1·2학년 / 3학년 모드 탭 (열 때마다 3학년이 처음 값, 학생은 로그인하면 자기 학년 탭) ----------
+let MODE = '3', LAST_ST = {};
+const modeStages = m => m === '12' ? LAB.HERO_STAGES : LAB.STAGES;
+function myMode() { const s = LAB.student; return s && !s.isTeacher && s.grade ? (LAB.isHero(LAB.myBan()) ? '12' : '3') : null; }
+function setMode(m) {
+  MODE = m;
+  document.querySelectorAll('#modeTabs button').forEach(b => { const on = b.dataset.m === m; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  document.getElementById('flow').innerHTML = modeStages(m).map(S => `<div style="background:${S.soft};color:${S.color}"><span>${S.icon}</span>${S.name}</div>`).join('');
+  if (document.getElementById('step-main').classList.contains('active')) renderStages(LAST_ST);
+}
+document.querySelectorAll('#modeTabs button').forEach(b => b.onclick = () => setMode(b.dataset.m));
 function renderStages(st) {
-  const s = LAB.student, el = document.getElementById('stages');
+  LAST_ST = st || {};
+  const s = LAB.student, el = document.getElementById('stages'), mine = myMode();
   if (s && s.isTeacher) {
-    el.innerHTML = '<h3 class="stg-h">🦸 1·2학년 광수 HERO <span class="dc-muted">교사 보기는 각 화면 위 막대에서 반·모둠을 골라요</span></h3>' + stagesHtml(LAB.HERO_STAGES, st, '?ban=1-1') +
-      '<h3 class="stg-h" style="margin-top:22px">🎓 3학년</h3>' + stagesHtml(LAB.STAGES, st);
+    el.innerHTML = MODE === '12'
+      ? '<h3 class="stg-h">🦸 1·2학년 광수 HERO <span class="dc-muted">교사 보기는 각 화면 위 막대에서 반·모둠을 골라요</span></h3>' + stagesHtml(LAB.HERO_STAGES, LAST_ST, '?ban=1-1')
+      : '<h3 class="stg-h">🎓 3학년 · 물음표에서 느낌표로</h3>' + stagesHtml(LAB.STAGES, LAST_ST);
     return;
   }
-  el.innerHTML = stagesHtml(LAB.stagesFor(s ? LAB.myBan() : '3-1'), st);
+  if (mine && mine !== MODE) {
+    el.innerHTML = `<div class="other-note">👀 ${MODE === '12' ? '1·2학년' : '3학년'}은 이렇게 진행해요. 구경만 할 수 있어요. <a href="javascript:void 0" onclick="setMode('${mine}')"><b>내 학년 활동으로 돌아가기 →</b></a></div><div class="stages-off">${stagesHtml(modeStages(MODE), {})}</div>`;
+    return;
+  }
+  el.innerHTML = stagesHtml(modeStages(MODE), LAST_ST);
 }
 document.getElementById('inputId').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); document.getElementById('inputName').focus(); } });
 document.getElementById('inputName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); onLogin(); } });
@@ -240,6 +265,7 @@ function demoSetup() {
     const s = { id, name: r.name, grade: g, ban: b, num: n }; setSrStudent(s); enter(s);
   };
 }
+setMode(MODE);
 (async () => {
   const s = getSrStudent();
   try {
