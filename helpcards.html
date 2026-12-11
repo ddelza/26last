@@ -93,8 +93,9 @@
     <div id="editBody"></div>
   </div>
   <div class="card edit-box" id="commonEdit" style="margin-top:16px;display:none">
-    <h2>📌 학년 공통 카드 쓰기</h2>
-    <p class="hint" style="margin-top:0">학년 교육과정 재구성을 맡은 선생님이 그 학년 전체에 안내할 도움을 적어요. (예: 학년 공통 일정, 함께 도와주는 선생님 모임, 찾아갈 곳) 학생 화면 맨 위와 학년별 인쇄물에 들어가요.</p>
+    <h2>📌 학년 공통 카드 쓰기 <span class="dc-muted" style="font-size:0.75rem;font-weight:500">교육과정 재구성 담당 선생님만</span></h2>
+    <p class="hint" style="margin-top:0"><b>그 학년에 들어가시는 모든 선생님이 해 주셔야 하는 도움</b>을 적어요. 학생 화면 맨 위와 학년별 인쇄물 맨 앞에 들어가요.<br>
+    예) 모둠 활동이 잘 굴러가도록 돌아다니며 말 걸어 주기 · 대화가 멈춘 모둠 도와주기 · 오늘 할 일과 진행 절차 안내하기</p>
     <div id="commonBody"></div>
   </div>
 </div>
@@ -151,10 +152,13 @@ function cardHtml(k, c) {
 }
 function renderAll() { renderFilters(); renderCards(); }
 // ---------- 학년 공통 카드: helpcommon/{학년}/{키} = { title, who, items, byName, updatedAt } ----------
+// 공통 카드는 학년 교육과정 재구성 담당 선생님만 (교사 명단 이름 기준 — 화면에서만 막음)
+const COMMON_EDITORS = ['김하정', '최연미', '김병선', '김요섭'];
+const canCommon = () => LAB.DEMO || (meInfo && COMMON_EDITORS.includes(meInfo.name));
 const cmList = g => Object.entries(commons[g] || {}).sort((a, b) => (a[1].updatedAt || 0) - (b[1].updatedAt || 0));
 function commonHtml(g, k, c) {
   return `<div class="hc common"><div class="nm">📌 ${hl(c.title)}</div>
-    <div class="tags"><span class="tag">${g}학년 공통</span></div>
+    <div class="tags"><span class="tag">${g}학년 · 모든 선생님</span></div>
     ${c.who ? `<div class="who">🚪 ${hl(c.who)}</div>` : ''}
     <ul>${(c.items || []).map(t => `<li>${hl(t)}</li>`).join('')}</ul>
     <div class="meta">${E(c.byName || '')} 선생님 · ${c.updatedAt ? LAB.fmtTime(c.updatedAt) + ' 고침' : ''}</div></div>`;
@@ -163,7 +167,7 @@ const cmHay = c => [c.title, c.who, (c.items || []).join(' ')].join(' ').toLower
 function renderCommon() {
   const gs = fGrade ? [fGrade] : GRADES, list = [];
   if (!fSubj) gs.forEach(g => cmList(g).forEach(([k, c]) => { const h = cmHay(c); if (words().every(w => h.includes(w))) list.push(commonHtml(g, k, c)); }));
-  document.getElementById('commonBox').innerHTML = list.length ? `<h3 class="sec-h">📌 학년 공통 카드 <span class="dc-muted">학년 교육과정 재구성 선생님들이 적었어요</span></h3><div class="hc-grid" style="margin-bottom:14px">${list.join('')}</div><h3 class="sec-h">🙋 선생님 도움카드</h3>` : '';
+  document.getElementById('commonBox').innerHTML = list.length ? `<h3 class="sec-h">📌 학년 공통 카드 <span class="dc-muted">이 학년에 들어오시는 모든 선생님께 부탁할 수 있어요</span></h3><div class="hc-grid" style="margin-bottom:14px">${list.join('')}</div><h3 class="sec-h">🙋 선생님 도움카드</h3>` : '';
 }
 function renderCards() {
   const ks = Object.keys(cards).filter(k => {
@@ -191,7 +195,7 @@ function printGrade(g) {
   document.getElementById('printArea').innerHTML = `
     <div class="pa-h"><h1>🙋 ${g}학년 교사 도움카드</h1><small>${E(LAB.NAME)} · ${new Date().toLocaleDateString('ko-KR')} 기준 · 공통 ${cm.length}장 · 선생님 ${per.length}명</small></div>
     <div class="pa-tip">막히면: 혼자 3분 생각 → 모둠에 묻기 → 이 카드에서 선생님 찾기 → 찾아가서 "○모둠인데요, ○○ 문제를 하고 있어요. △△이 궁금해요"</div>
-    ${cm.length ? `<div class="pa-sec">📌 ${g}학년 공통</div><div class="pa-grid">${cm.map(([k, c]) => `<div class="pa-card common"><div class="n">${E(c.title)}</div>${c.who ? `<div>🚪 ${E(c.who)}</div>` : ''}${li(c.items)}</div>`).join('')}</div>` : ''}
+    ${cm.length ? `<div class="pa-sec">📌 ${g}학년 공통 — 모든 선생님께 부탁할 수 있어요</div><div class="pa-grid">${cm.map(([k, c]) => `<div class="pa-card common"><div class="n">${E(c.title)}</div>${c.who ? `<div>🚪 ${E(c.who)}</div>` : ''}${li(c.items)}</div>`).join('')}</div>` : ''}
     <div class="pa-sec">🙋 ${g}학년을 도와주시는 선생님 (${per.length}명)</div>
     <div class="pa-grid">${per.map(k => { const c = cards[k]; return `<div class="pa-card"><div class="n">${E(c.name)} 선생님<small>${E((c.subjects || []).join(' · '))}</small></div>${li(c.items)}</div>`; }).join('') || '<div>아직 등록된 카드가 없어요.</div>'}</div>`;
   window.print();
@@ -209,11 +213,11 @@ function commonEditView() {
     <label class="field-label">학년</label>
     <div class="checks">${GRADES.map(g => `<label class="chip"><input type="radio" name="cmg" value="${g}" ${g === g0 ? 'checked' : ''} ${cmEdit ? 'disabled' : ''}><span>${g}학년</span></label>`).join('')}</div>
     <label class="field-label" for="cmTitle">카드 이름</label>
-    <input type="text" id="cmTitle" maxlength="40" placeholder="예) 1학년 교육과정 재구성팀이 도와줘요" value="${LAB.escAttr(cur.title || '')}">
+    <input type="text" id="cmTitle" maxlength="40" placeholder="예) 모둠 활동 도우미 — 모든 선생님이 함께해요" value="${LAB.escAttr(cur.title || '')}">
     <label class="field-label" for="cmWho">찾아갈 곳·사람 <span class="dc-muted">(선택)</span></label>
-    <input type="text" id="cmWho" maxlength="80" placeholder="예) 1학년 교무실 — 김○○·이○○ 선생님" value="${LAB.escAttr(cur.who || '')}">
+    <input type="text" id="cmWho" maxlength="80" placeholder="예) 수업에 들어오신 선생님께 바로 말해요" value="${LAB.escAttr(cur.who || '')}">
     <label class="field-label" for="cmItems">도와줄 수 있는 것 <span class="dc-muted">(한 줄에 하나씩)</span></label>
-    <textarea id="cmItems" rows="5" placeholder="예) 모둠 문제가 안 정해질 때 함께 골라 주기&#10;예) 설문 문항 다듬기">${E((cur.items || []).join('\n'))}</textarea>
+    <textarea id="cmItems" rows="5" placeholder="예) 모둠을 돌아다니며 말 걸고 진행 상황 살펴 주기&#10;예) 대화가 멈춘 모둠에 질문을 던져 다시 이어 주기&#10;예) 오늘 할 일과 진행 절차 안내하기">${E((cur.items || []).join('\n'))}</textarea>
     <div class="error-msg" id="cmErr"></div><div class="ok-msg" id="cmOk"></div>
     <div class="btn-row">${cmEdit ? '<button class="btn ghost" id="cmCancel">취소</button>' : ''}<button class="btn" id="cmSave" style="background:#f08c00">💾 공통 카드 저장</button></div>`;
   document.querySelectorAll('[data-cme]').forEach(b => b.onclick = () => { const [g, k] = b.dataset.cme.split('|'); cmEdit = { g, k }; commonEditView(); document.getElementById('cmTitle').focus(); });
@@ -259,7 +263,7 @@ function editView() {
     <div class="btn-row">${cards[meKey] ? '<button class="btn ghost" id="eDel">카드 내리기</button>' : ''}<button class="btn" id="eSave" style="background:var(--stage)">💾 내 도움카드 저장</button></div>`;
   const o = document.getElementById('gOut'); if (o) o.onclick = () => window.googleLogout();
   document.getElementById('eSave').onclick = saveMine;
-  if (!document.getElementById('cmSave')) commonEditView();
+  if (canCommon() && !document.getElementById('cmSave')) commonEditView();
   const d = document.getElementById('eDel'); if (d) d.onclick = async () => {
     if (!confirm('내 도움카드를 내릴까요? 학생들에게 더 이상 보이지 않아요.')) return;
     await LAB.del(`helpcards/${meKey}`); delete cards[meKey]; renderAll(); editView();
