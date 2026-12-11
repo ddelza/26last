@@ -37,6 +37,32 @@
 .g-btn:disabled { opacity: .6; }
 .who-line { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.86rem; font-weight: 700; background: var(--stage-soft); color: var(--stage); border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; }
 .who-line button { background: none; border: none; color: var(--stage); text-decoration: underline; cursor: pointer; font-family: inherit; font-size: 0.78rem; }
+/* 학년 공통 카드 */
+.hc.common { border-top-color: #f08c00; background: #fffbf0; }
+.hc.common .tag { background: #fff3bf; color: #e67700; }
+.hc .who { font-size: 0.8rem; color: #495057; margin-top: 2px; }
+.sec-h { font-size: 0.95rem; margin: 6px 2px 8px; }
+.sec-h .dc-muted { font-size: 0.75rem; font-weight: 500; }
+.cm-list .cm-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; border: 1px solid #e9ecef; border-radius: 10px; padding: 8px 10px; margin-bottom: 6px; font-size: 0.86rem; }
+.cm-list .cm-row button { margin: 0; }
+.print-bar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.print-bar button { border: 1.5px solid #dee2e6; background: #fff; border-radius: 10px; padding: 7px 14px; font-weight: 800; cursor: pointer; font-family: inherit; font-size: 0.86rem; }
+#printArea { display: none; }
+@media print {
+  @page { size: A4; margin: 12mm; }
+  body { background: #fff !important; }
+  body > *:not(#printArea), .wrap, #lab-head { display: none !important; }
+  #printArea { display: block !important; font-family: 'Malgun Gothic', sans-serif; color: #000; }
+  .pa-h { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 3px solid #7048e8; padding-bottom: 6px; margin-bottom: 10px; }
+  .pa-h h1 { font-size: 20pt; margin: 0; } .pa-h small { font-size: 9pt; color: #555; }
+  .pa-sec { font-size: 12pt; font-weight: 800; margin: 12px 0 6px; }
+  .pa-grid { columns: 2; column-gap: 8mm; }
+  .pa-card { break-inside: avoid; border: 1.2px solid #999; border-left: 5px solid #7048e8; border-radius: 6px; padding: 6px 9px; margin-bottom: 6px; font-size: 9.5pt; line-height: 1.45; }
+  .pa-card.common { border-left-color: #f08c00; background: #fffbf0; }
+  .pa-card .n { font-weight: 900; font-size: 11pt; } .pa-card .n small { font-weight: 600; font-size: 8.5pt; color: #444; margin-left: 4px; }
+  .pa-card ul { margin: 3px 0 0; padding-left: 15px; }
+  .pa-tip { font-size: 9pt; background: #f3f0ff; border-radius: 6px; padding: 5px 9px; margin-bottom: 8px; }
+}
 </style>
 </head>
 <body>
@@ -56,6 +82,9 @@
     <div class="filters" id="fGrade"></div>
     <div class="filters" id="fSubj"></div>
   </div>
+  <div class="card"><div class="print-bar"><b style="font-size:0.88rem">🖨️ 학년별로 인쇄하기</b><button data-print="1">1학년</button><button data-print="2">2학년</button><button data-print="3">3학년</button></div>
+    <p class="hint" style="margin:6px 0 0">그 학년 공통 카드 + 그 학년을 도와주시는 선생님 카드만 모아 A4로 뽑아요.</p></div>
+  <div id="commonBox"></div>
   <div class="result-bar"><span id="count"></span><button id="reset">↺ 조건 모두 지우기</button></div>
   <div id="cards"><div class="loading-state">불러오는 중...</div></div>
 
@@ -63,7 +92,13 @@
     <h2>✏️ 선생님, 도움카드를 써 주세요</h2>
     <div id="editBody"></div>
   </div>
+  <div class="card edit-box" id="commonEdit" style="margin-top:16px;display:none">
+    <h2>📌 학년 공통 카드 쓰기</h2>
+    <p class="hint" style="margin-top:0">학년 교육과정 재구성을 맡은 선생님이 그 학년 전체에 안내할 도움을 적어요. (예: 학년 공통 일정, 함께 도와주는 선생님 모임, 찾아갈 곳) 학생 화면 맨 위와 학년별 인쇄물에 들어가요.</p>
+    <div id="commonBody"></div>
+  </div>
 </div>
+<div id="printArea"></div>
 
 <script src="session.js?v=1"></script>
 <script src="lab.js?v=21"></script>
@@ -72,7 +107,7 @@
 const SUBJECTS = ['국어', '영어', '수학', '사회', '역사', '도덕', '과학', '기술·가정', '정보', '체육', '음악', '미술', '한문', '진로', '특수', '보건', '영양', '상담', '도서관', '그 밖의 것'];
 const GRADES = ['1', '2', '3'];
 const E = LAB.esc;
-let cards = {}, fGrade = '', fSubj = '', fq = '', meKey = null, meInfo = null;
+let cards = {}, commons = {}, fGrade = '', fSubj = '', fq = '', meKey = null, meInfo = null, cmEdit = null;
 // 학생들이 자주 찾을 만한 도움 — 누르면 검색창에 들어가요
 const QUICK = ['설문 정리', '그래프', '과학적 근거', 'AI', '발표', '포스터', '토론', '인터뷰', '글쓰기', '디자인'];
 
@@ -115,6 +150,21 @@ function cardHtml(k, c) {
     <div class="meta">${c.updatedAt ? LAB.fmtTime(c.updatedAt) + ' 고침' : ''}</div></div>`;
 }
 function renderAll() { renderFilters(); renderCards(); }
+// ---------- 학년 공통 카드: helpcommon/{학년}/{키} = { title, who, items, byName, updatedAt } ----------
+const cmList = g => Object.entries(commons[g] || {}).sort((a, b) => (a[1].updatedAt || 0) - (b[1].updatedAt || 0));
+function commonHtml(g, k, c) {
+  return `<div class="hc common"><div class="nm">📌 ${hl(c.title)}</div>
+    <div class="tags"><span class="tag">${g}학년 공통</span></div>
+    ${c.who ? `<div class="who">🚪 ${hl(c.who)}</div>` : ''}
+    <ul>${(c.items || []).map(t => `<li>${hl(t)}</li>`).join('')}</ul>
+    <div class="meta">${E(c.byName || '')} 선생님 · ${c.updatedAt ? LAB.fmtTime(c.updatedAt) + ' 고침' : ''}</div></div>`;
+}
+const cmHay = c => [c.title, c.who, (c.items || []).join(' ')].join(' ').toLowerCase().replace(/\s+/g, '');
+function renderCommon() {
+  const gs = fGrade ? [fGrade] : GRADES, list = [];
+  if (!fSubj) gs.forEach(g => cmList(g).forEach(([k, c]) => { const h = cmHay(c); if (words().every(w => h.includes(w))) list.push(commonHtml(g, k, c)); }));
+  document.getElementById('commonBox').innerHTML = list.length ? `<h3 class="sec-h">📌 학년 공통 카드 <span class="dc-muted">학년 교육과정 재구성 선생님들이 적었어요</span></h3><div class="hc-grid" style="margin-bottom:14px">${list.join('')}</div><h3 class="sec-h">🙋 선생님 도움카드</h3>` : '';
+}
 function renderCards() {
   const ks = Object.keys(cards).filter(k => {
     const c = cards[k];
@@ -125,13 +175,67 @@ function renderCards() {
   const on = fq.trim() || fGrade || fSubj;
   document.getElementById('count').innerHTML = `도움카드 <b>${ks.length}</b>장${on ? ` <span class="dc-muted">/ 전체 ${Object.keys(cards).length}장</span>` : ''}`;
   document.getElementById('reset').style.visibility = on ? 'visible' : 'hidden';
+  renderCommon();
 }
 // 검색창: 카드 목록만 다시 그려서 한글 입력이 끊기지 않게
 document.getElementById('q').addEventListener('input', e => { fq = e.target.value; renderCards();
   document.querySelectorAll('#fQuick button').forEach(b => b.classList.toggle('on', b.dataset.v === fq)); });
 document.getElementById('qClear').onclick = () => setQ('');
 document.getElementById('reset').onclick = () => { fGrade = ''; fSubj = ''; setQ(''); };
-async function loadCards() { cards = (await LAB.get('helpcards')) || {}; renderAll(); }
+async function loadCards() { const [a, b] = await Promise.all([LAB.get('helpcards'), LAB.get('helpcommon')]); cards = a || {}; commons = b || {}; renderAll(); }
+
+// ---------- 학년별 인쇄 ----------
+function printGrade(g) {
+  const per = Object.keys(cards).filter(k => (cards[k].grades || []).includes(g)).sort((a, b) => (cards[a].name || '').localeCompare(cards[b].name || '', 'ko'));
+  const cm = cmList(g), li = a => `<ul>${(a || []).map(t => `<li>${E(t)}</li>`).join('')}</ul>`;
+  document.getElementById('printArea').innerHTML = `
+    <div class="pa-h"><h1>🙋 ${g}학년 교사 도움카드</h1><small>${E(LAB.NAME)} · ${new Date().toLocaleDateString('ko-KR')} 기준 · 공통 ${cm.length}장 · 선생님 ${per.length}명</small></div>
+    <div class="pa-tip">막히면: 혼자 3분 생각 → 모둠에 묻기 → 이 카드에서 선생님 찾기 → 찾아가서 "○모둠인데요, ○○ 문제를 하고 있어요. △△이 궁금해요"</div>
+    ${cm.length ? `<div class="pa-sec">📌 ${g}학년 공통</div><div class="pa-grid">${cm.map(([k, c]) => `<div class="pa-card common"><div class="n">${E(c.title)}</div>${c.who ? `<div>🚪 ${E(c.who)}</div>` : ''}${li(c.items)}</div>`).join('')}</div>` : ''}
+    <div class="pa-sec">🙋 ${g}학년을 도와주시는 선생님 (${per.length}명)</div>
+    <div class="pa-grid">${per.map(k => { const c = cards[k]; return `<div class="pa-card"><div class="n">${E(c.name)} 선생님<small>${E((c.subjects || []).join(' · '))}</small></div>${li(c.items)}</div>`; }).join('') || '<div>아직 등록된 카드가 없어요.</div>'}</div>`;
+  window.print();
+}
+document.querySelectorAll('[data-print]').forEach(b => b.onclick = () => printGrade(b.dataset.print));
+
+// ---------- 학년 공통 카드 편집 (교사 로그인 뒤) ----------
+function commonEditView() {
+  const box = document.getElementById('commonEdit'); box.style.display = 'block';
+  const cur = cmEdit && (commons[cmEdit.g] || {})[cmEdit.k] || {}, g0 = cmEdit ? cmEdit.g : (fGrade || '1');
+  document.getElementById('commonBody').innerHTML = `
+    <div class="cm-list">${GRADES.map(g => cmList(g).map(([k, c]) => `<div class="cm-row"><span><b>${g}학년</b> · ${E(c.title)} <span class="dc-muted">${E(c.byName || '')}</span></span>
+      <span><button class="btn small ghost" data-cme="${g}|${k}">고치기</button> <button class="btn small ghost" data-cmd="${g}|${k}">내리기</button></span></div>`).join('')).join('') || '<p class="dc-muted" style="font-size:0.84rem">아직 공통 카드가 없어요.</p>'}</div>
+    <h3 style="font-size:0.92rem;margin:12px 0 4px">${cmEdit ? '✏️ 고치는 중' : '＋ 새 공통 카드'}</h3>
+    <label class="field-label">학년</label>
+    <div class="checks">${GRADES.map(g => `<label class="chip"><input type="radio" name="cmg" value="${g}" ${g === g0 ? 'checked' : ''} ${cmEdit ? 'disabled' : ''}><span>${g}학년</span></label>`).join('')}</div>
+    <label class="field-label" for="cmTitle">카드 이름</label>
+    <input type="text" id="cmTitle" maxlength="40" placeholder="예) 1학년 교육과정 재구성팀이 도와줘요" value="${LAB.escAttr(cur.title || '')}">
+    <label class="field-label" for="cmWho">찾아갈 곳·사람 <span class="dc-muted">(선택)</span></label>
+    <input type="text" id="cmWho" maxlength="80" placeholder="예) 1학년 교무실 — 김○○·이○○ 선생님" value="${LAB.escAttr(cur.who || '')}">
+    <label class="field-label" for="cmItems">도와줄 수 있는 것 <span class="dc-muted">(한 줄에 하나씩)</span></label>
+    <textarea id="cmItems" rows="5" placeholder="예) 모둠 문제가 안 정해질 때 함께 골라 주기&#10;예) 설문 문항 다듬기">${E((cur.items || []).join('\n'))}</textarea>
+    <div class="error-msg" id="cmErr"></div><div class="ok-msg" id="cmOk"></div>
+    <div class="btn-row">${cmEdit ? '<button class="btn ghost" id="cmCancel">취소</button>' : ''}<button class="btn" id="cmSave" style="background:#f08c00">💾 공통 카드 저장</button></div>`;
+  document.querySelectorAll('[data-cme]').forEach(b => b.onclick = () => { const [g, k] = b.dataset.cme.split('|'); cmEdit = { g, k }; commonEditView(); document.getElementById('cmTitle').focus(); });
+  document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = async () => {
+    const [g, k] = b.dataset.cmd.split('|'); if (!confirm(`"${commons[g][k].title}" 카드를 내릴까요?`)) return;
+    await LAB.del(`helpcommon/${g}/${k}`); delete commons[g][k]; if (cmEdit && cmEdit.k === k) cmEdit = null; renderAll(); commonEditView();
+  });
+  const cc = document.getElementById('cmCancel'); if (cc) cc.onclick = () => { cmEdit = null; commonEditView(); };
+  document.getElementById('cmSave').onclick = async () => {
+    const err = document.getElementById('cmErr'); err.classList.remove('show');
+    const g = cmEdit ? cmEdit.g : (document.querySelector('input[name=cmg]:checked') || {}).value, title = document.getElementById('cmTitle').value.trim();
+    const items = document.getElementById('cmItems').value.split('\n').map(s => s.replace(/^\s*[-*·•]\s*/, '').trim()).filter(Boolean);
+    if (!g || !title || !items.length) { err.textContent = '학년, 카드 이름, 도와줄 수 있는 것을 채워 주세요.'; err.classList.add('show'); return; }
+    const rec = { title, who: document.getElementById('cmWho').value.trim(), items, by: meKey, byName: meInfo.name, updatedAt: Date.now() };
+    try {
+      let k = cmEdit && cmEdit.k;
+      if (k) await LAB.put(`helpcommon/${g}/${k}`, rec); else k = (await LAB.post(`helpcommon/${g}`, rec)).name;
+      (commons[g] = commons[g] || {})[k] = rec; cmEdit = null; renderAll(); commonEditView();
+      const o = document.getElementById('cmOk'); o.textContent = '저장했어요! 위 공통 카드에 바로 보여요.'; o.classList.add('show');
+    } catch (e) { err.textContent = '저장하지 못했어요. 다시 눌러 주세요.'; err.classList.add('show'); }
+  };
+}
 
 // ---------- 선생님 편집 ----------
 function loginView(msg) {
@@ -155,6 +259,7 @@ function editView() {
     <div class="btn-row">${cards[meKey] ? '<button class="btn ghost" id="eDel">카드 내리기</button>' : ''}<button class="btn" id="eSave" style="background:var(--stage)">💾 내 도움카드 저장</button></div>`;
   const o = document.getElementById('gOut'); if (o) o.onclick = () => window.googleLogout();
   document.getElementById('eSave').onclick = saveMine;
+  if (!document.getElementById('cmSave')) commonEditView();
   const d = document.getElementById('eDel'); if (d) d.onclick = async () => {
     if (!confirm('내 도움카드를 내릴까요? 학생들에게 더 이상 보이지 않아요.')) return;
     await LAB.del(`helpcards/${meKey}`); delete cards[meKey]; renderAll(); editView();
